@@ -1,10 +1,10 @@
 # เรนเดอร์กราฟิก Google Play จาก src/assets.html ด้วย Chrome headless
 #   pwsh store-assets/render.ps1
-# ผลลัพธ์อยู่ใน store-assets/out/
+# ผลลัพธ์อยู่ใน store-assets/png/
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $src = (Resolve-Path "$here/src/assets.html").Path -replace '\\', '/'
-$out = "$here/out"
+$out = "$here/png"
 New-Item -ItemType Directory -Force $out | Out-Null
 
 $chrome = @(
