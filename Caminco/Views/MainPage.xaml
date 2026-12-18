@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Caminco.Views"
+             xmlns:svc="clr-namespace:Caminco.Services"
+             x:Class="Caminco.Views.MainPage"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel"
+             Title="Caminco"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="ตั้งค่า" Order="Secondary" Command="{Binding SettingsCommand}" />
+        <ToolbarItem Text="เชื่อมต่อกับแอพอื่น" Order="Secondary" Command="{Binding AboutCommand}" />
+        <ToolbarItem Text="ล้างประวัติทั้งหมด" Order="Secondary" Command="{Binding ClearHistoryCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="*,Auto">
+        <CollectionView ItemsSource="{Binding History}" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="16,16,16,4" Spacing="20">
+
+                    <!-- ยังไม่มีอะไรเลย -->
+                    <Border Style="{StaticResource Card}" Padding="24,32" IsVisible="{Binding ShowWelcome}">
+                        <VerticalStackLayout Spacing="12">
+                            <Border Style="{StaticResource IconChip}" WidthRequest="72" HeightRequest="72"
+                                    StrokeShape="RoundRectangle 36" HorizontalOptions="Center">
+                                <Label Style="{StaticResource Icon}" Text="&#xf206;" FontSize="36" />
+                            </Border>
+                            <Label Text="พร้อมสแกนแล้ว" Style="{StaticResource SectionTitle}" FontSize="18"
+                                   HorizontalTextAlignment="Center" />
+                            <Label Text="สแกน Barcode / QR Code หรือถ่ายรูปด้วยปุ่มด้านล่าง ผลลัพธ์และประวัติจะแสดงที่นี่"
+                                   Style="{StaticResource Overline}" FontSize="14" HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- ผลล่าสุด: ข้อความจากการสแกน -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding LastResultIsText}">
+                        <VerticalStackLayout Spacing="14">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Style="{StaticResource IconChip}">
+                                    <Label Style="{StaticResource Icon}" Text="{Binding LastResult.IconGlyph}" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
+                                    <Label Text="ผลการสแกนล่าสุด" Style="{StaticResource Overline}" />
+                                    <Label Text="{Binding LastResult.Subtitle}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Label Text="{Binding LastResult.Value}" FontSize="20" FontFamily="PromptBold"
+                                   TextColor="{StaticResource TextPrimary}" LineBreakMode="CharacterWrap" />
+                            <!-- FlexLayout: ปุ่มที่ซ่อน (เปิดลิงก์) ไม่กินที่ ปุ่มที่เหลือแบ่งความกว้างเท่ากัน -->
+                            <FlexLayout Direction="Row" JustifyContent="SpaceBetween">
+                                <Button Text="คัดลอก" Style="{StaticResource TonalButton}" FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="0,0,4,0"
+                                        Command="{Binding CopyCommand}" CommandParameter="{Binding LastResult.Value}">
+                                    <Button.ImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xf08a;" Color="{StaticResource PrimaryDark}" Size="18" />
+                                    </Button.ImageSource>
+                                </Button>
+                                <Button Text="แชร์" Style="{StaticResource TonalButton}" FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="4,0"
+                                        Command="{Binding ShareCommand}" CommandParameter="{Binding LastResult.Value}">
+                                    <Button.ImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xe80d;" Color="{StaticResource PrimaryDark}" Size="18" />
+                                    </Button.ImageSource>
+                                </Button>
+                                <Button Text="เปิดลิงก์" Style="{StaticResource TonalButton}" FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="4,0,0,0"
+                                        IsVisible="{Binding LastResultIsLink}"
+                                        Command="{Binding OpenLinkCommand}" CommandParameter="{Binding LastResult.Value}">
+                                    <Button.ImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xe89e;" Color="{StaticResource PrimaryDark}" Size="18" />
+                                    </Button.ImageSource>
+                                </Button>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- ผลล่าสุด: รูปถ่าย -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding LastResultIsPhoto}">
+                        <VerticalStackLayout Spacing="14">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Style="{StaticResource IconChip}">
+                                    <Label Style="{StaticResource Icon}" Text="&#xe412;" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
+                                    <Label Text="{Binding LastResult.Value}" Style="{StaticResource Overline}" />
+                                    <Label Text="{Binding LastResult.Subtitle}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource PhotoBackdrop}">
+                                <Image Source="{Binding LastResult.PhotoPath}" HeightRequest="240" Aspect="AspectFit" />
+                            </Border>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Grid.Column="0" Text="แชร์" Style="{StaticResource TonalButton}"
+                                        Command="{Binding SharePhotoCommand}" CommandParameter="{Binding LastResult.PhotoPath}">
+                                    <Button.ImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xe80d;" Color="{StaticResource PrimaryDark}" Size="18" />
+                                    </Button.ImageSource>
+                                </Button>
+                                <Button Grid.Column="1" Text="บันทึกลงคลังภาพ" Style="{StaticResource TonalButton}"
+                                        Command="{Binding SaveToGalleryCommand}" CommandParameter="{Binding LastResult.PhotoPath}">
+                                    <Button.ImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xf090;" Color="{StaticResource PrimaryDark}" Size="18" />
+                                    </Button.ImageSource>
+                                </Button>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasHistory}" Padding="4,0" Margin="0,0,0,4">
+                        <Label Text="ประวัติ" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding HistoryCountText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="svc:ScanHistoryItem">
+                    <SwipeView Margin="16,4" BackgroundColor="Transparent">
+                        <SwipeView.RightItems>
+                            <SwipeItems Mode="Execute">
+                                <SwipeItem Text="ลบ" BackgroundColor="{StaticResource Danger}"
+                                           Command="{Binding Source={x:Reference Root}, Path=BindingContext.DeleteHistoryCommand}"
+                                           CommandParameter="{Binding .}">
+                                    <SwipeItem.IconImageSource>
+                                        <FontImageSource FontFamily="Material" Glyph="&#xe872;" Color="White" Size="22" />
+                                    </SwipeItem.IconImageSource>
+                                </SwipeItem>
+                            </SwipeItems>
+                        </SwipeView.RightItems>
+
+                        <Border Style="{StaticResource Card}" Padding="12">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding Source={x:Reference Root}, Path=BindingContext.SelectHistoryCommand}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <!-- ไอคอนตามชนิด หรือรูปย่อของรูปถ่าย -->
+                                <Border Style="{StaticResource IconChip}" IsVisible="{Binding IsText}">
+                                    <Label Style="{StaticResource Icon}" Text="{Binding IconGlyph}" FontSize="22" />
+                                </Border>
+                                <Border Style="{StaticResource IconChip}" IsVisible="{Binding IsPhoto}" BackgroundColor="{StaticResource PhotoBackdrop}">
+                                    <Image Source="{Binding PhotoPath}" Aspect="AspectFill" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Value}" FontSize="15" TextColor="{StaticResource TextPrimary}"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                    <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+            <CollectionView.Footer>
+                <Label Text="ปัดรายการไปทางซ้ายเพื่อลบ" Style="{StaticResource Caption}" HorizontalOptions="Center"
+                       Margin="0,8,0,16" IsVisible="{Binding HasHistory}" />
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <!-- ปุ่มหลัก -->
+        <Border Grid.Row="1" BackgroundColor="{StaticResource Surface}" StrokeThickness="0" Padding="16,12,16,16">
+            <Border.Shadow>
+                <Shadow Brush="Black" Opacity="0.08" Radius="12" Offset="0,-2" />
+            </Border.Shadow>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Button Grid.Column="0" Text="สแกน" Style="{StaticResource PrimaryButton}" Command="{Binding ScanCommand}">
+                    <Button.ImageSource>
+                        <FontImageSource FontFamily="Material" Glyph="&#xf206;" Color="White" Size="22" />
+                    </Button.ImageSource>
+                </Button>
+                <Button Grid.Column="1" Text="ถ่ายรูป" Style="{StaticResource SecondaryButton}" Command="{Binding TakePhotoCommand}">
+                    <Button.ImageSource>
+                        <FontImageSource FontFamily="Material" Glyph="&#xe412;" Color="White" Size="22" />
+                    </Button.ImageSource>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.RowSpan="2" BackgroundColor="#40FFFFFF" IsVisible="{Binding IsBusy}">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" HorizontalOptions="Center" VerticalOptions="Center" />
+        </Grid>
+    </Grid>
+</ContentPage>

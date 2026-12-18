@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- สีฟ้าเดียวกับแถบหัว (NavigationPage BarBackgroundColor ใน App.xaml.cs) — colorPrimaryDark = สีแถบสถานะ -->
+    <color name="colorPrimary">#17A2B8</color>
+    <color name="colorPrimaryDark">#17A2B8</color>
+    <color name="colorAccent">#117A8B</color>
+</resources>

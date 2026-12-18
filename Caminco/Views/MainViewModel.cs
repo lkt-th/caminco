@@ -1,0 +1,277 @@
+﻿using Caminco.Services;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+
+namespace Caminco.Views
+{
+    public class MainViewModel : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private ScanHistoryItem? lastResult;
+        private bool isScanning;
+        private bool isBusy;
+
+        /// <summary>กำลังบันทึก/แชร์รูป</summary>
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set { isBusy = value; OnPropertyChanged(); }
+        }
+
+        public ObservableCollection<ScanHistoryItem> History { get; } = [];
+
+        public ScanHistoryItem? LastResult
+        {
+            get => lastResult;
+            private set { lastResult = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasLastResult)); OnPropertyChanged(nameof(ShowWelcome)); OnPropertyChanged(nameof(LastResultIsLink)); OnPropertyChanged(nameof(LastResultIsPhoto)); OnPropertyChanged(nameof(LastResultIsText)); }
+        }
+
+        public bool HasLastResult => LastResult != null;
+
+        /// <summary>ยังไม่มีผลลัพธ์เลย — แสดงการ์ดต้อนรับ</summary>
+        public bool ShowWelcome => LastResult == null;
+
+        public bool LastResultIsLink => LastResult?.IsLink == true;
+
+        public bool LastResultIsPhoto => LastResult?.IsPhoto == true;
+
+        public bool LastResultIsText => LastResult?.IsPhoto == false;
+
+        public bool HasHistory => History.Count > 0;
+
+        public string HistoryCountText => $"{History.Count} รายการ";
+
+        private const string IntentInfo =
+            "แอพอื่นเรียกใช้ Caminco ได้ด้วย startActivityForResult\n\n" +
+            "สแกน\n• th.co.inisis.caminco.SCAN\n• com.google.zxing.client.android.SCAN\nผลอยู่ใน extra SCAN_RESULT\n\n" +
+            "ถ่ายรูป\n• th.co.inisis.caminco.CAPTURE\n• android.media.action.IMAGE_CAPTURE\nได้ content:// Uri ใน data / PHOTO_URI";
+
+        public ICommand ScanCommand { get; }
+        public ICommand TakePhotoCommand { get; }
+        public ICommand SharePhotoCommand { get; }
+        public ICommand SaveToGalleryCommand { get; }
+        public ICommand CopyCommand { get; }
+        public ICommand ShareCommand { get; }
+        public ICommand OpenLinkCommand { get; }
+        public ICommand SelectHistoryCommand { get; }
+        public ICommand ClearHistoryCommand { get; }
+        public ICommand DeleteHistoryCommand { get; }
+        public ICommand AboutCommand { get; }
+        public ICommand SettingsCommand { get; }
+
+        /// <summary>หน้าที่ใช้แสดง dialog / เปิดหน้าสแกน — ตั้งจาก MainPage</summary>
+        public Page? Host { get; set; }
+
+        public MainViewModel()
+        {
+            ScanCommand = new Command(async () => await ScanAsync());
+            TakePhotoCommand = new Command(async () => await TakePhotoAsync());
+            SharePhotoCommand = new Command<string>(async path => await SharePhotoAsync(path));
+            SaveToGalleryCommand = new Command<string>(async path => await SaveToGalleryAsync(path));
+            CopyCommand = new Command<string>(async text => await CopyAsync(text));
+            ShareCommand = new Command<string>(async text => await ShareAsync(text));
+            OpenLinkCommand = new Command<string>(async text => await OpenLinkAsync(text));
+            SelectHistoryCommand = new Command<ScanHistoryItem>(item => { if (item != null) LastResult = item; });
+            ClearHistoryCommand = new Command(async () => await ClearHistoryAsync());
+            DeleteHistoryCommand = new Command<ScanHistoryItem>(DeleteHistory);
+            AboutCommand = new Command(async () => await ShowAboutAsync());
+            SettingsCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new SettingsPage()); });
+
+            ScanHistory.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(Reload);
+            Reload();
+        }
+
+        public void Reload()
+        {
+            var items = ScanHistory.Load();
+            History.Clear();
+            foreach (var item in items)
+                History.Add(item);
+            OnPropertyChanged(nameof(HasHistory));
+            OnPropertyChanged(nameof(HistoryCountText));
+            // รายการที่แสดงอยู่ถูกลบไปแล้ว (ลบรายการ / หลุดจากประวัติ) — แสดงรายการล่าสุดแทน
+            if (LastResult != null && !items.Any(i => i.SameAs(LastResult)))
+                LastResult = null;
+            if (LastResult == null && items.Count > 0)
+                LastResult = items[0];
+        }
+
+        private async Task ScanAsync()
+        {
+            if (isScanning || Host == null)
+                return;
+            isScanning = true;
+            try
+            {
+                var tcs = new TaskCompletionSource<ScanResult?>();
+                var page = new ScanPage(new ScanRequest { Prompt = "หรือป้อนข้อมูลด้วยตนเอง" });
+                page.Completed += (_, result) => tcs.TrySetResult(result);
+
+                await Host.Navigation.PushModalAsync(page, animated: true);
+                var scanned = await tcs.Task;
+                await Host.Navigation.PopModalAsync(animated: true);
+
+                if (scanned != null)
+                {
+                    ScanHistory.Add(scanned); // Changed -> Reload
+                    LastResult = History.FirstOrDefault();
+                }
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                isScanning = false;
+            }
+        }
+
+        private async Task TakePhotoAsync()
+        {
+            if (isScanning || Host == null)
+                return;
+            isScanning = true;
+            try
+            {
+                var tcs = new TaskCompletionSource<PhotoResult?>();
+                // เลือกความละเอียดเองในตั้งค่า = เก็บภาพตามที่กล้องถ่ายได้ ไม่ย่อ (หมุนด้วย EXIF ไม่ต้องถอดภาพใหญ่)
+                var page = new PhotoPage(new PhotoRequest { MaxSize = AppSettings.PhotoSize != null ? 0 : PhotoRequest.DefaultMaxSize });
+                page.Completed += (_, result) => tcs.TrySetResult(result);
+
+                await Host.Navigation.PushModalAsync(page, animated: true);
+                var photo = await tcs.Task;
+                await Host.Navigation.PopModalAsync(animated: true);
+
+                if (photo != null)
+                {
+                    ScanHistory.AddPhoto(photo); // Changed -> Reload
+                    LastResult = History.FirstOrDefault();
+
+                    switch (await PhotoStore.AutoSaveToGalleryAsync(photo.FilePath))
+                    {
+                        case true:
+                            Toast.Show("บันทึกลงคลังภาพแล้ว (Pictures/Caminco)");
+                            break;
+                        case false:
+                            Toast.Show("บันทึกลงคลังภาพไม่สำเร็จ — กด \"บันทึกลงคลังภาพ\" เพื่อลองอีกครั้ง");
+                            break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                isScanning = false;
+            }
+        }
+
+        private async Task SharePhotoAsync(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return;
+            try
+            {
+                await Share.Default.RequestAsync(new ShareFileRequest { Title = "แชร์รูป", File = new ShareFile(path, "image/jpeg") });
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        private async Task SaveToGalleryAsync(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path) || Host == null || IsBusy)
+                return;
+            IsBusy = true;
+            try
+            {
+                await PhotoStore.SaveToGalleryAsync(path);
+                Toast.Show("บันทึกลงคลังภาพแล้ว (Pictures/Caminco)");
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task CopyAsync(string? text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            try
+            {
+                await Clipboard.Default.SetTextAsync(text);
+                Toast.ShowCopied();
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        private async Task ShareAsync(string? text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            try
+            {
+                await Share.Default.RequestAsync(new ShareTextRequest { Text = text, Title = "แชร์ผลการสแกน" });
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        private async Task OpenLinkAsync(string? text)
+        {
+            if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
+                return;
+            try
+            {
+                await Launcher.Default.OpenAsync(uri);
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        private async Task ClearHistoryAsync()
+        {
+            if (Host == null || !await Host.DisplayAlertAsync("ล้างประวัติ", "ต้องการลบประวัติการสแกนและรูปถ่ายทั้งหมดหรือไม่", "ลบ", "ยกเลิก"))
+                return;
+            ScanHistory.Clear();
+            LastResult = null;
+        }
+
+        private void DeleteHistory(ScanHistoryItem? item)
+        {
+            if (item == null)
+                return;
+            ScanHistory.Remove(item); // Changed -> Reload
+            Toast.Show("ลบรายการแล้ว");
+        }
+
+        private Task ShowAboutAsync()
+            => Host?.DisplayAlertAsync($"Caminco {AppInfo.Current.VersionString}", IntentInfo, "ปิด") ?? Task.CompletedTask;
+
+        private Task ShowErrorAsync(Exception ex)
+            => Host?.DisplayAlertAsync("เกิดข้อผิดพลาด", ex.Message, "ตกลง") ?? Task.CompletedTask;
+
+        private void OnPropertyChanged([CallerMemberName] string? name = null)
+            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}

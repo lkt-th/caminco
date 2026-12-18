@@ -1,0 +1,201 @@
+# Caminco
+
+A .NET MAUI (Android) barcode/QR scanner app, built from the scanner in the **SDA – Sylar X Dragon** app
+(`SdBarcodeScanner`, `CameraStallWatchdog`, BarcodeScanning.Native.Maui / ML Kit).
+It can also **take photos** with CameraX, using the same camera code as SDA's QC photos (`SdDocumentCamera`).
+**Other apps can call both scanning and photo capture through an Android Intent and get the result back.**
+
+- Package: `th.co.inisis.caminco` (change `ApplicationId` in `Caminco.csproj`)
+- Requires Android 10 (API 29) or later
+
+## Build / Run
+
+```powershell
+dotnet build Caminco/Caminco.csproj -f net11.0-android -c Debug
+dotnet run   --project Caminco/Caminco.csproj -f net11.0-android      # install on a connected device
+dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (signing must be set up first)
+```
+
+## Using it from another app (Android Intent)
+
+| | |
+|---|---|
+| Action | `th.co.inisis.caminco.SCAN` or `com.google.zxing.client.android.SCAN` (apps that used to call ZXing Barcode Scanner work unchanged) |
+| Explicit component | `th.co.inisis.caminco/th.co.inisis.caminco.ScanIntentActivity` |
+
+**Input extras** (all optional)
+
+| Extra | Type | Description |
+|---|---|---|
+| `PROMPT_MESSAGE` | string | Message shown on the scan screen |
+| `SCAN_FORMATS` | string / string[] | Formats to read, e.g. `"QR_CODE,CODE_128"` (omit = all formats) |
+| `SCAN_MODE` | string | `QR_CODE_MODE`, `PRODUCT_MODE`, `ONE_D_MODE`, `DATA_MATRIX_MODE`, `AZTEC_MODE`, `PDF417_MODE` |
+| `ALLOW_MANUAL_INPUT` | bool | Show the "manual entry" button (default `true`) |
+| `TORCH_ON` | bool | Turn the flash on at start (default `false`) |
+| `SAVE_HISTORY` | bool | Save the result to this app's history (default `true`) |
+
+**Result**: `RESULT_OK` with these extras
+
+| Extra | Type | Description |
+|---|---|---|
+| `SCAN_RESULT` | string | The scanned text |
+| `SCAN_RESULT_FORMAT` | string | `QR_CODE`, `CODE_128`, `EAN_13`, … — manual entry = `MANUAL` |
+| `SCAN_RESULT_BYTES` | byte[] | Raw data (if any) |
+| `SCAN_RESULT_SOURCE` | string | `CAMERA` or `MANUAL` |
+
+If the user presses back or denies camera permission, you get `RESULT_CANCELED`.
+
+Supported formats: `QR_CODE, MICRO_QR_CODE, DATA_MATRIX, AZTEC, PDF_417, MICRO_PDF_417, CODE_128, CODE_39, CODE_93, CODABAR, EAN_13, EAN_8, ITF, UPC_A, UPC_E, RSS_14`
+
+### Kotlin
+
+```kotlin
+private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    if (r.resultCode == Activity.RESULT_OK) {
+        val code = r.data?.getStringExtra("SCAN_RESULT")
+        val format = r.data?.getStringExtra("SCAN_RESULT_FORMAT")
+    }
+}
+
+scanLauncher.launch(Intent("th.co.inisis.caminco.SCAN").apply {
+    putExtra("PROMPT_MESSAGE", "สแกน Serial ของเครื่อง")
+    putExtra("SCAN_FORMATS", "CODE_128,QR_CODE")
+})
+```
+
+Apps targeting Android 11+ must add this to their own `AndroidManifest.xml`:
+
+```xml
+<queries>
+    <intent><action android:name="th.co.inisis.caminco.SCAN" /></intent>
+</queries>
+```
+
+### .NET MAUI (the caller side, e.g. the SDA app)
+
+```csharp
+// MainActivity
+public static TaskCompletionSource<string?>? ScanTcs;
+const int ScanRequestCode = 4711;
+
+public void LaunchExternalScan(string? prompt)
+{
+    var intent = new Intent("th.co.inisis.caminco.SCAN");
+    intent.PutExtra("PROMPT_MESSAGE", prompt);
+    StartActivityForResult(intent, ScanRequestCode);
+}
+
+protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+{
+    base.OnActivityResult(requestCode, resultCode, data);
+    if (requestCode == ScanRequestCode)
+        ScanTcs?.TrySetResult(resultCode == Result.Ok ? data?.GetStringExtra("SCAN_RESULT") : null);
+}
+```
+
+### Testing with adb
+
+```sh
+adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es SCAN_FORMATS QR_CODE
+```
+
+(`am start` does not receive the result. Use it to check that the scan screen opens; to see the result, look at the "Scan history" list in the app.)
+
+## Photo capture from another app (Android Intent)
+
+| | |
+|---|---|
+| Action | `th.co.inisis.caminco.CAPTURE` or `android.media.action.IMAGE_CAPTURE` (`MediaStore.ACTION_IMAGE_CAPTURE`) |
+| Explicit component | `th.co.inisis.caminco/th.co.inisis.caminco.PhotoIntentActivity` |
+
+> On Android 11+, the system only routes an implicit `IMAGE_CAPTURE` to the camera app that came with the device.
+> To use this app, call `setPackage("th.co.inisis.caminco")`, or use the `th.co.inisis.caminco.CAPTURE` action.
+
+**Input extras** (all optional)
+
+| Extra | Type | Description |
+|---|---|---|
+| `output` (`MediaStore.EXTRA_OUTPUT`) | Uri | Write the JPEG to this Uri (you must grant write permission, e.g. `ActivityResultContracts.TakePicture` does) |
+| `PROMPT_MESSAGE` | string | Message shown on the camera screen |
+| `MAX_SIZE` | int | Scale so the longest side is at most this many px (default `4000`); `0` = original camera image (rotation stored in EXIF) |
+| `JPEG_QUALITY` | int | 1–100 (default `90`) |
+| `REVIEW` | bool | Show the photo for review before sending (retake allowed) (default `true`) |
+| `TORCH_ON` | bool | Turn the flash on at start |
+| `SAVE_HISTORY` | bool | Keep the photo in this app's history (default `true`; `false` = temporary file, deleted after 1 day) |
+
+**Result**: `RESULT_OK`
+
+| | Description |
+|---|---|
+| `data` (`intent.data`) | `content://th.co.inisis.caminco.photos/...` with a temporary read grant, or the `output` Uri if one was given |
+| `PHOTO_URI` | string, same as `data` |
+| `PHOTO_WIDTH`, `PHOTO_HEIGHT` | int, size of the upright image |
+| `PHOTO_MIME_TYPE` | `image/jpeg` |
+| extra `data` (Bitmap) | Thumbnail, only for `IMAGE_CAPTURE` without `output` (the standard Android contract) |
+
+If the user closes the screen, denies camera permission, or saving fails, you get `RESULT_CANCELED`.
+
+### Kotlin
+
+```kotlin
+// 1) Let this app return a content:// Uri
+private val photoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    if (r.resultCode == Activity.RESULT_OK) {
+        val uri = r.data?.data ?: return@registerForActivityResult
+        contentResolver.openInputStream(uri)?.use { /* read the JPEG */ }
+    }
+}
+photoLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
+    putExtra("PROMPT_MESSAGE", "ถ่ายรูปหน้าร้าน")
+    putExtra("MAX_SIZE", 1920)
+})
+
+// 2) Standard TakePicture: the caller prepares the Uri itself
+private val takePicture = registerForActivityResult(object : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri) =
+        super.createIntent(context, input).setPackage("th.co.inisis.caminco")
+}) { ok -> if (ok) { /* photo is already written to photoUri */ } }
+takePicture.launch(photoUri)
+```
+
+Apps targeting Android 11+ must add this to their `<queries>`:
+
+```xml
+<intent><action android:name="th.co.inisis.caminco.CAPTURE" /></intent>
+```
+
+### Testing with adb
+
+```sh
+adb shell am start -a th.co.inisis.caminco.CAPTURE --es PROMPT_MESSAGE "test" --ei MAX_SIZE 1920
+```
+
+## Settings (menu ⋮ → ตั้งค่า)
+
+| Setting | Effect |
+|---|---|
+| แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right and drag a crop frame. Edits are applied once, from the original file, when the user taps "ใช้รูปนี้". Applies to Intent callers too, unless they send `REVIEW = false` |
+| บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
+| ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default, ~12MP limit on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
+
+## Project structure
+
+| File | Purpose |
+|---|---|
+| `Controls/SdBarcodeScanner.cs` | Full-screen camera with flash and manual-entry buttons (from SDA) |
+| `Controls/CameraStallWatchdog.cs` | Detects a stalled camera (from SDA, no longer depends on Shell) |
+| `Views/ScanPage.cs` | Scan screen, used both from the main page and from an Intent |
+| `Controls/SdCamera.cs` + `Platforms/Android/SdCameraHandler.cs` | CameraX camera: preview + full-resolution capture, picks the main lens, focuses before capture (from SDA's `SdDocumentCamera`) |
+| `Views/PhotoPage.cs` | Photo screen: shutter, flash, review/retake |
+| `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG, saves to gallery, writes to an `output` Uri |
+| `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photo through FileProvider (`${applicationId}.photos`) |
+| `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery), history |
+| `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
+| `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |
+| `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
+| `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |
+| `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move) |
+| `Services/ScanHistory.cs` | Stores scan and photo history in Preferences (last 100 items; photo files are deleted when they drop out of history) |
+
+`App.CreateWindow` checks which activity created the window: `ScanIntentActivity` → a window containing only `ScanPage`, `PhotoIntentActivity` → a window containing only `PhotoPage`;
+`MainActivity` → the main page. Requests from other apps open in the caller's task and do not bring up this app's main page.
