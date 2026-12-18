@@ -6,6 +6,22 @@
         private const string EditAfterCaptureKey = "edit_after_capture";
         private const string PhotoSizeKey = "photo_size";
         private const string AutoSaveToGalleryKey = "auto_save_to_gallery";
+        private const string ShowZoomControlKey = "show_zoom_control";
+        private const string ShowExposureControlKey = "show_exposure_control";
+
+        /// <summary>แสดงแถบซูมบนหน้ากล้อง (ถ่ายรูป/สแกน) — เปิด/ปิดจากปุ่มเมนูบนหน้ากล้อง</summary>
+        public static bool ShowZoomControl
+        {
+            get => Preferences.Default.Get(ShowZoomControlKey, true);
+            set => Preferences.Default.Set(ShowZoomControlKey, value);
+        }
+
+        /// <summary>แสดงแถบปรับแสงบนหน้ากล้อง (ถ่ายรูป/สแกน) — เปิด/ปิดจากปุ่มเมนูบนหน้ากล้อง</summary>
+        public static bool ShowExposureControl
+        {
+            get => Preferences.Default.Get(ShowExposureControlKey, true);
+            set => Preferences.Default.Set(ShowExposureControlKey, value);
+        }
 
         /// <summary>
         /// บันทึกสำเนารูปลงคลังภาพ (Pictures/Caminco) ทันทีหลังกด "ใช้รูปนี้"

@@ -16,6 +16,9 @@ namespace Caminco.Controls
         private readonly Button manualButton;
         private readonly Button torchButton;
         private readonly CameraStallWatchdog watchdog;
+        private readonly ZoomSlider zoomSlider = new();
+        private readonly PreviewZoomBridge zoomBridge = new();
+        private readonly ExposureSlider exposureSlider = new();
         private bool detected;
 
         public static readonly BindableProperty CaptionMessageProperty = BindableProperty.Create(nameof(CaptionMessage), typeof(string), typeof(SdBarcodeScanner), defaultValue: "หรือป้อนข้อมูลด้วยตนเอง");
@@ -88,6 +91,12 @@ namespace Caminco.Controls
                 ViewfinderMode = true
             };
             camera.OnDetectionFinished += OnDetectionFinished;
+            // ซูม: ผ่าน CameraX controller ของไลบรารีโดยตรง (ดู PreviewZoomBridge) — รวมการบีบนิ้ว
+            zoomBridge.Changed += (ratio, min, max) => zoomSlider.Update(ratio, min, max);
+            zoomSlider.ZoomRequested += (_, ratio) => zoomBridge.SetZoomRatio(ratio);
+            // ปรับแสง: แถบแนวตั้งชิดขวา (ถ้ากล้องรองรับ)
+            zoomBridge.ExposureChanged += (index, min, max, step) => exposureSlider.Update(index, min, max, step);
+            exposureSlider.IndexRequested += (_, index) => zoomBridge.SetExposureIndex(index);
 
             Content = CreateView();
 
@@ -100,7 +109,11 @@ namespace Caminco.Controls
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             };
             Loaded += (_, _) => watchdog.Start(Dispatcher);
-            Unloaded += (_, _) => watchdog.Stop();
+            Unloaded += (_, _) =>
+            {
+                watchdog.Stop();
+                zoomBridge.Detach();
+            };
         }
 
         /// <summary>เปิดกล้อง (เรียกใน OnAppearing หลังได้สิทธิ์กล้องแล้ว)</summary>
@@ -109,6 +122,15 @@ namespace Caminco.Controls
             detected = false;
             camera.CameraEnabled = true;
             watchdog.Reset();
+            AttachZoom(0);
+        }
+
+        /// <summary>ติดตามซูมของกล้อง — ไลบรารีสร้าง PreviewView/controller หลังเปิดกล้อง จึงลองซ้ำจนเจอ</summary>
+        private void AttachZoom(int attempt)
+        {
+            if (zoomBridge.TryAttach(camera.Handler?.PlatformView) || attempt >= 20)
+                return;
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(250), () => AttachZoom(attempt + 1));
         }
 
         /// <summary>ปิดกล้อง (เรียกใน OnDisappearing)</summary>
@@ -227,9 +249,7 @@ namespace Caminco.Controls
             Grid gridCommand = new()
             {
                 HorizontalOptions = LayoutOptions.Fill,
-                VerticalOptions = LayoutOptions.End,
                 Padding = new Thickness(0, 10),
-                Margin = new Thickness(0, 0, 0, 30),
                 BackgroundColor = Color.FromArgb("#99000000"),
                 ColumnSpacing = 10,
                 ColumnDefinitions =
@@ -240,11 +260,24 @@ namespace Caminco.Controls
                 Children = { torchButton, manualButton }
             };
 
-            return new Grid
+            // แถบซูมกลางจอ อยู่เหนือแถบปุ่ม
+            var bottomArea = new VerticalStackLayout
+            {
+                Spacing = 12,
+                Margin = new Thickness(0, 0, 0, 30),
+                VerticalOptions = LayoutOptions.End,
+                Children = { zoomSlider, gridCommand }
+            };
+
+            var root = new Grid
             {
                 BackgroundColor = Colors.Black,
-                Children = { camera, header, gridCommand }
+                Children = { camera, header, bottomArea }
             };
+            exposureSlider.AddTo(root);
+            // ปุ่มเมนู: เปิด/ปิดแถบซูมและแถบปรับแสง
+            root.Children.Add(CameraControlsMenu.Create(zoomSlider, exposureSlider));
+            return root;
         }
     }
 }

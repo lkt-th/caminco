@@ -41,6 +41,14 @@
         /// </summary>
         public void SetZoomRatio(double ratio) => Handler?.Invoke(nameof(SetZoomRatio), ratio);
 
+        /// <summary>สถานะปรับแสงของกล้อง (แจ้งเมื่อเปิดกล้อง/สลับเลนส์) — ไม่แจ้ง = กล้องปรับแสงไม่ได้</summary>
+        public event EventHandler<CameraExposureState>? ExposureChanged;
+
+        /// <summary>ชดเชยแสง (exposure compensation) เป็น index — 0 = ปกติ, EV = index × <see cref="CameraExposureState.Step"/></summary>
+        public void SetExposureIndex(int index) => Handler?.Invoke(nameof(SetExposureIndex), index);
+
+        internal void RaiseExposureChanged(CameraExposureState state) => ExposureChanged?.Invoke(this, state);
+
         internal void RaiseZoomChanged(CameraZoomState state)
         {
             ZoomState = state;
@@ -104,11 +112,10 @@
     /// สถานะซูม — เท่าของภาพเทียบกับกล้องหลัก (เช่น 2.0 = 2x) รวมทุกเลนส์ที่ใช้:
     /// MinRatio &lt; 1 เมื่อซูมออกไปใช้เลนส์มุมกว้างพิเศษได้ (เช่น 0.5x)
     /// </summary>
-    public readonly record struct CameraZoomState(double Ratio, double MinRatio, double MaxRatio)
-    {
-        /// <summary>กล้องซูมได้ (บางรุ่น/บางเลนส์ซูมไม่ได้เลย)</summary>
-        public bool CanZoom => MaxRatio > MinRatio + 0.01;
-    }
+    public readonly record struct CameraZoomState(double Ratio, double MinRatio, double MaxRatio);
+
+    /// <summary>ช่วงชดเชยแสงของกล้อง — index ปัจจุบัน/ต่ำสุด/สูงสุด และ EV ต่อ 1 index</summary>
+    public readonly record struct CameraExposureState(int Index, int MinIndex, int MaxIndex, double Step);
 
     /// <summary>คำสั่งถ่ายที่ส่งให้ handler</summary>
     public record CameraCaptureRequest(TaskCompletionSource<CapturedPhoto> Completion, bool FocusFirst);

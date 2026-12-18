@@ -25,19 +25,8 @@ namespace Caminco.Views
         private readonly Grid busyLayer;
         private readonly Button shutterButton;
         private readonly Button torchButton;
-        private readonly View zoomBackground;
-        private readonly Slider zoomSlider;
-        private readonly Label zoomLabel;
-        /// <summary>ผู้ใช้กำลังลาก slider — ไม่เอาสถานะจากกล้อง (ที่ตามหลังอยู่) มาทับ ไม่งั้น slider กระตุก</summary>
-        private bool zoomDragging;
-        /// <summary>กำลังตั้งค่า slider จากกล้อง — ไม่ต้องสั่งซูมกลับ</summary>
-        private bool zoomSyncing;
-        /// <summary>ช่วงซูม (เท่า เทียบกับกล้องหลัก) ตามที่กล้องรายงาน — ต่ำกว่า 1 เมื่อมีเลนส์มุมกว้างพิเศษ</summary>
-        private double zoomMin = 1, zoomMax = 1;
-        private double? zoomSnapped;
-        private double zoomSent = double.NaN;
-        /// <summary>ระยะดูดเข้าจุด snap (สัดส่วนของความยาว slider)</summary>
-        private const double ZoomSnapDistance = 0.03;
+        private readonly ZoomSlider zoomSlider = new();
+        private readonly ExposureSlider exposureSlider = new();
         private SdCamera? camera;
         private PhotoResult? pending;
         /// <summary>ภาพตัวอย่างในหน้าแก้ไข (ไฟล์ชั่วคราว)</summary>
@@ -98,59 +87,22 @@ namespace Caminco.Views
             {
                 ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Star) },
                 Padding = new Thickness(16, 14),
-                Margin = new Thickness(0, 0, 0, 30),
                 BackgroundColor = overlay,
-                VerticalOptions = LayoutOptions.End,
                 Children = { torchButton, shutterButton, closeButton }
             };
+            // แถบซูมกลางจอ อยู่เหนือแถบปุ่ม
+            var bottomArea = new VerticalStackLayout
+            {
+                Spacing = 12,
+                Margin = new Thickness(0, 0, 0, 30),
+                VerticalOptions = LayoutOptions.End,
+                Children = { zoomSlider, bottomBar }
+            };
 
-            // ===== ซูม: slider แนวตั้งด้านซ้าย (ล่าง = ซูมออกสุด, บน = ซูมเข้าสุด) สเกล log, snap ทุก 1 เท่า =====
-            // MAUI ไม่มี slider แนวตั้ง — หมุน slider แนวนอน -90° แล้วเลื่อนจุดกึ่งกลางไปชิดซ้าย
-            // (วางใน Grid หลักที่กว้างเต็มจอ — ถ้าวางในกล่องแคบ layout จะบีบความกว้างก่อนหมุน)
-            const double ZoomTrackLength = 260;
-            const double ZoomPanelWidth = 48;
-            const double ZoomPanelLeft = 12;
-            zoomSlider = new Slider
-            {
-                IsVisible = false, // แสดงเมื่อกล้องรายงานว่าซูมได้แล้วเท่านั้น
-                Minimum = 0,
-                Maximum = 1,
-                WidthRequest = ZoomTrackLength,
-                Rotation = -90,
-                HorizontalOptions = LayoutOptions.Start,
-                VerticalOptions = LayoutOptions.Center,
-                TranslationX = ZoomPanelLeft + ZoomPanelWidth / 2 - ZoomTrackLength / 2,
-                MinimumTrackColor = primary,
-                MaximumTrackColor = Color.FromArgb("#80FFFFFF"),
-                ThumbColor = Colors.White
-            };
-            SemanticProperties.SetDescription(zoomSlider, "ซูม");
-            zoomSlider.ValueChanged += (_, e) => OnZoomSliderChanged(e.NewValue);
-            zoomSlider.DragStarted += (_, _) => zoomDragging = true;
-            zoomSlider.DragCompleted += (_, _) => zoomDragging = false;
-
-            zoomLabel = new Label
-            {
-                Text = "1.0x",
-                TextColor = Colors.White,
-                FontSize = 13,
-                HorizontalTextAlignment = TextAlignment.Center
-            };
-            zoomBackground = new Border
-            {
-                IsVisible = false,
-                StrokeThickness = 0,
-                BackgroundColor = overlay,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = ZoomPanelWidth / 2 },
-                WidthRequest = ZoomPanelWidth,
-                HeightRequest = ZoomTrackLength + 56,
-                Padding = new Thickness(0, 10, 0, 0),
-                HorizontalOptions = LayoutOptions.Start,
-                VerticalOptions = LayoutOptions.Center,
-                Margin = new Thickness(ZoomPanelLeft, 0, 0, 0),
-                TranslationY = -14, // เผื่อที่ด้านบนให้ตัวเลขซูม
-                Content = new VerticalStackLayout { Children = { zoomLabel } }
-            };
+            // ซูม: แถบแนวนอนเหนือปุ่มด้านล่าง
+            zoomSlider.ZoomRequested += (_, ratio) => camera?.SetZoomRatio(ratio);
+            // ปรับแสง: แถบแนวตั้งชิดขวา (ถ้ากล้องรองรับ)
+            exposureSlider.IndexRequested += (_, index) => camera?.SetExposureIndex(index);
 
             // ===== ตรวจ/แก้ไขรูปก่อนใช้ =====
             reviewImage = new Image { Aspect = Aspect.AspectFit };
@@ -213,7 +165,13 @@ namespace Caminco.Views
                 Children = { new ActivityIndicator { IsRunning = true, Color = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center } }
             };
 
-            Content = new Grid { Children = { cameraHost, header, bottomBar, zoomBackground, zoomSlider, reviewLayer, busyLayer } };
+            var root = new Grid { Children = { cameraHost, header, bottomArea } };
+            exposureSlider.AddTo(root);
+            // ปุ่มเมนู: เปิด/ปิดแถบซูมและแถบปรับแสง
+            root.Children.Add(CameraControlsMenu.Create(zoomSlider, exposureSlider));
+            root.Children.Add(reviewLayer);
+            root.Children.Add(busyLayer);
+            Content = root;
         }
 
         /// <summary>ปุ่มไอคอน + ข้อความเล็กด้านล่าง บนพื้นมืด</summary>
@@ -241,81 +199,14 @@ namespace Caminco.Views
         /// <summary>สถานะซูมจากกล้อง (slider หรือบีบนิ้ว) — ให้ slider และตัวเลขตรงกับกล้อง</summary>
         private void OnZoomChanged(object? sender, CameraZoomState state)
         {
-            if (sender != camera)
-                return;
-            zoomBackground.IsVisible = zoomSlider.IsVisible = state.CanZoom;
-            zoomMin = state.MinRatio;
-            zoomMax = state.MaxRatio;
-            if (zoomDragging)
-                return; // ระหว่างลาก slider เป็นผู้กำหนด — ค่าจากกล้องตามหลังอยู่
-            zoomSent = state.Ratio;
-            zoomLabel.Text = FormatZoom(state.Ratio);
-            SetZoomSliderSilently(ZoomToSlider(state.Ratio));
+            if (sender == camera)
+                zoomSlider.Update(state.Ratio, state.MinRatio, state.MaxRatio);
         }
 
-        private void OnZoomSliderChanged(double value)
+        private void OnExposureChanged(object? sender, CameraExposureState state)
         {
-            if (zoomSyncing || zoomMax <= zoomMin)
-                return;
-
-            var ratio = SliderToZoom(value);
-            // ดูดเข้าจุดเท่าเต็ม (1x, 2x, 3x …) เมื่อใกล้พอ พร้อมสั่นเบา ๆ ตอนเข้าจุด
-            double? snap = null;
-            for (var point = Math.Ceiling(zoomMin); point <= zoomMax; point++)
-            {
-                if (Math.Abs(ZoomToSlider(point) - value) < ZoomSnapDistance)
-                {
-                    snap = point;
-                    break;
-                }
-            }
-            if (snap is { } snapped)
-            {
-                ratio = snapped;
-                SetZoomSliderSilently(ZoomToSlider(snapped));
-                if (zoomSnapped != snapped)
-                    TickHaptic();
-            }
-            zoomSnapped = snap;
-
-            zoomLabel.Text = FormatZoom(ratio);
-            if (Math.Abs(ratio - zoomSent) < 0.001)
-                return;
-            zoomSent = ratio;
-            camera?.SetZoomRatio(ratio);
-        }
-
-        /// <summary>สเกล log: ระยะเท่ากันบน slider = ขยายเท่ากัน (0.5→1 ยาวเท่า 1→2, 2→4)</summary>
-        private double ZoomToSlider(double ratio)
-            => zoomMax <= zoomMin ? 0 : Math.Clamp(Math.Log(ratio / zoomMin) / Math.Log(zoomMax / zoomMin), 0, 1);
-
-        private double SliderToZoom(double value) => zoomMin * Math.Pow(zoomMax / zoomMin, value);
-
-        private static string FormatZoom(double ratio) => $"{ratio:0.0}x";
-
-        private void SetZoomSliderSilently(double value)
-        {
-            zoomSyncing = true;
-            try
-            {
-                zoomSlider.Value = value;
-            }
-            finally
-            {
-                zoomSyncing = false;
-            }
-        }
-
-        private static void TickHaptic()
-        {
-            try
-            {
-                HapticFeedback.Default.Perform(HapticFeedbackType.Click);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"haptic failed: {ex}");
-            }
+            if (sender == camera)
+                exposureSlider.Update(state.Index, state.MinIndex, state.MaxIndex, state.Step);
         }
 
         protected override async void OnAppearing()
@@ -342,6 +233,7 @@ namespace Caminco.Views
                 camera = new SdCamera { TorchOn = torchOn, PreferredSize = AppSettings.PhotoSize };
                 camera.CameraFailed += async (_, message) => await DisplayAlertAsync("กล้อง", message, "ตกลง");
                 camera.ZoomChanged += OnZoomChanged;
+                camera.ExposureChanged += OnExposureChanged;
                 cameraHost.Children.Add(camera);
             }
             catch (Exception ex)
@@ -504,7 +396,9 @@ namespace Caminco.Views
             var view = camera;
             camera = null;
             view.ZoomChanged -= OnZoomChanged;
-            zoomBackground.IsVisible = zoomSlider.IsVisible = false;
+            view.ExposureChanged -= OnExposureChanged;
+            zoomSlider.Hide();
+            exposureSlider.Hide();
             view.TorchOn = false;
             // เอาออกจาก layout ก่อน แล้วค่อยปิด handler — ถ้าปิด handler ก่อน layout จะหา native view ของกล้องไม่เจอ
             // แล้วโยน "MauiContext should have been set on parent" (แอพเด้งตอนกด "ใช้รูปนี้"/"ปิด")

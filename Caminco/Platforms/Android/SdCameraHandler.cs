@@ -45,6 +45,11 @@ namespace Caminco.Controls
                         handler.Capture(request.Completion, request.FocusFirst);
                 },
                 [nameof(SdCamera.RestartCamera)] = (handler, _, _) => handler.RestartCamera(),
+                [nameof(SdCamera.SetExposureIndex)] = (handler, _, args) =>
+                {
+                    if (args is int index)
+                        handler.SetExposureIndex(index);
+                },
                 [nameof(SdCamera.SetZoomRatio)] = (handler, _, args) =>
                 {
                     if (args is double ratio)
@@ -71,6 +76,8 @@ namespace Caminco.Controls
         private double? pendingZoomRatio;
         private IZoomState? lastZoomState;
         private double mainMaxZoomRatio = 1;
+        /// <summary>ค่าชดเชยแสงที่ผู้ใช้ตั้ง — ใช้ซ้ำกับกล้องใหม่หลังสลับเลนส์</summary>
+        private int exposureIndex;
         /// <summary>เท่าของภาพที่ zoom ratio 1 ของกล้องที่ใช้อยู่ (กล้องหลัก = 1, มุมกว้างพิเศษ เช่น 0.52)</summary>
         private double LensBaseRatio => onUltraWide ? lenses.UltraWideRatio : 1;
         /// <summary>รับภาพจากกล้องบน thread แยก — คัดลอก JPEG หลาย MB ไม่ไปถ่วง UI thread</summary>
@@ -125,6 +132,7 @@ namespace Caminco.Controls
             switchingLens = false;
             pendingZoomRatio = null;
             lastZoomState = null;
+            exposureIndex = 0;
             controller.CameraSelector = BuildCameraSelector(ultraWide: false);
             controller.TapToFocusEnabled = true;
             controller.PinchToZoomEnabled = true;
@@ -226,6 +234,9 @@ namespace Caminco.Controls
 
                 switchingLens = false;
                 camera.EnableTorch(VirtualView?.TorchOn ?? false);
+                if (exposureIndex != 0)
+                    camera.CameraControl?.SetExposureCompensationIndex(exposureIndex);
+                ReportExposure();
                 var latest = pendingZoomRatio;
                 pendingZoomRatio = null;
                 if (latest is { } next && Math.Abs(next - ratio) > 0.001)
@@ -275,6 +286,33 @@ namespace Caminco.Controls
             }
             ReportZoom();
         }
+
+        private void SetExposureIndex(int index)
+        {
+            exposureIndex = index;
+            if (!switchingLens)
+                controller?.CameraControl?.SetExposureCompensationIndex(index);
+        }
+
+        /// <summary>แจ้งช่วงปรับแสงของกล้องที่ใช้อยู่ (ต้อง bind แล้ว) — ไม่รองรับ = ไม่แจ้ง (แถบซ่อนอยู่)</summary>
+        private void ReportExposure()
+        {
+            try
+            {
+                if (controller?.CameraInfo?.ExposureState is { IsExposureCompensationSupported: true } state
+                    && ExposureRange(state) is { } range)
+                    VirtualView?.RaiseExposureChanged(new CameraExposureState(state.ExposureCompensationIndex, range.Min, range.Max, state.ExposureCompensationStep?.DoubleValue() ?? 0));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"read exposure state failed: {ex}");
+            }
+        }
+
+        internal static (int Min, int Max)? ExposureRange(IExposureState state)
+            => state.ExposureCompensationRange is { } range && range.Lower is Java.Lang.Integer lower && range.Upper is Java.Lang.Integer upper
+                ? (lower.IntValue(), upper.IntValue())
+                : null;
 
         /// <summary>แจ้งสถานะซูมเป็นเท่าเทียบกับกล้องหลัก</summary>
         private void ReportZoom()
@@ -644,7 +682,13 @@ namespace Caminco.Controls
         private sealed class PreviewStreamObserver(SdCameraHandler handler) : Java.Lang.Object, IObserver
         {
             public void OnChanged(Java.Lang.Object? value)
-                => handler.VirtualView?.IsPreviewStreaming = value == PreviewView.StreamState.Streaming;
+            {
+                var streaming = value == PreviewView.StreamState.Streaming;
+                handler.VirtualView?.IsPreviewStreaming = streaming;
+                // ได้ภาพแรก = กล้อง bind แล้ว อ่านช่วงปรับแสงได้
+                if (streaming && !handler.switchingLens)
+                    handler.ReportExposure();
+            }
         }
 
         /// <summary>ส่งสถานะซูมของ CameraX ไปที่ <see cref="SdCamera.ZoomChanged"/></summary>
