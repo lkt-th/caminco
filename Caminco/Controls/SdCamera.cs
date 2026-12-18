@@ -29,6 +29,24 @@
         /// <summary>ปิดแล้วเปิดกล้องใหม่</summary>
         public void RestartCamera() => Handler?.Invoke(nameof(RestartCamera));
 
+        /// <summary>สถานะซูมล่าสุดจากกล้อง (null = ยังไม่รู้) — เปลี่ยนได้ทั้งจาก <see cref="SetZoomRatio"/> และการบีบนิ้ว</summary>
+        public CameraZoomState? ZoomState { get; private set; }
+
+        /// <summary>สถานะซูมเปลี่ยน (ตั้งจาก slider, บีบนิ้ว หรือเปิดกล้องใหม่)</summary>
+        public event EventHandler<CameraZoomState>? ZoomChanged;
+
+        /// <summary>
+        /// ซูมเป็นเท่า เทียบกับกล้องหลัก (1 = ไม่ซูม) — ค่าน้อยกว่า 1 (เช่น 0.5) ใช้ได้เมื่อเครื่องมีเลนส์มุมกว้างพิเศษ
+        /// (<see cref="CameraZoomState.MinRatio"/> &lt; 1) ซึ่ง handler จะสลับไปใช้กล้องนั้นให้เอง
+        /// </summary>
+        public void SetZoomRatio(double ratio) => Handler?.Invoke(nameof(SetZoomRatio), ratio);
+
+        internal void RaiseZoomChanged(CameraZoomState state)
+        {
+            ZoomState = state;
+            ZoomChanged?.Invoke(this, state);
+        }
+
         internal void RaiseCameraFailed(Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"camera failed: {ex}");
@@ -80,6 +98,16 @@
                 Handler.Invoke(nameof(CaptureAsync), new CameraCaptureRequest(tcs, focusFirst));
             return tcs.Task;
         }
+    }
+
+    /// <summary>
+    /// สถานะซูม — เท่าของภาพเทียบกับกล้องหลัก (เช่น 2.0 = 2x) รวมทุกเลนส์ที่ใช้:
+    /// MinRatio &lt; 1 เมื่อซูมออกไปใช้เลนส์มุมกว้างพิเศษได้ (เช่น 0.5x)
+    /// </summary>
+    public readonly record struct CameraZoomState(double Ratio, double MinRatio, double MaxRatio)
+    {
+        /// <summary>กล้องซูมได้ (บางรุ่น/บางเลนส์ซูมไม่ได้เลย)</summary>
+        public bool CanZoom => MaxRatio > MinRatio + 0.01;
     }
 
     /// <summary>คำสั่งถ่ายที่ส่งให้ handler</summary>

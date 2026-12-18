@@ -45,11 +45,34 @@ namespace Caminco.Controls
                         handler.Capture(request.Completion, request.FocusFirst);
                 },
                 [nameof(SdCamera.RestartCamera)] = (handler, _, _) => handler.RestartCamera(),
+                [nameof(SdCamera.SetZoomRatio)] = (handler, _, args) =>
+                {
+                    if (args is double ratio)
+                        handler.SetZoomRatio(ratio);
+                },
             };
 
         private LifecycleCameraController? controller;
         private TapToFocusObserver? tapToFocusObserver;
         private PreviewStreamObserver? previewStreamObserver;
+        private ZoomStateObserver? zoomStateObserver;
+
+        // ===== ซูม + สลับเลนส์มุมกว้างพิเศษ =====
+        // CameraX ซูมได้แค่ภายในกล้องตัวเดียว (กล้องหลักส่วนใหญ่เริ่มที่ 1x) — ถ้าเครื่องมีเลนส์มุมกว้างพิเศษแยกเป็นอีกกล้อง
+        // ซูมต่ำกว่า 1x = สลับไปกล้องนั้นแล้วซูมต่อ (เช่น เลนส์ 0.52x ซูม 1.15 เท่า = 0.6x)
+        // ค่าที่ส่งให้หน้าจอเป็นเท่าเทียบกับกล้องหลักเสมอ
+        /// <summary>ตรวจครั้งเดียวต่อการเปิดแอพ (อ่าน characteristics ของทุกกล้องช้า)</summary>
+        private static LensSetup? detectedLenses;
+        private LensSetup lenses = LensSetup.None;
+        private bool onUltraWide;
+        /// <summary>กำลังสลับกล้อง — ยังสั่งซูมกล้องใหม่ไม่ได้ เก็บค่าล่าสุดไว้ใน <see cref="pendingZoomRatio"/></summary>
+        private bool switchingLens;
+        private int lensGeneration;
+        private double? pendingZoomRatio;
+        private IZoomState? lastZoomState;
+        private double mainMaxZoomRatio = 1;
+        /// <summary>เท่าของภาพที่ zoom ratio 1 ของกล้องที่ใช้อยู่ (กล้องหลัก = 1, มุมกว้างพิเศษ เช่น 0.52)</summary>
+        private double LensBaseRatio => onUltraWide ? lenses.UltraWideRatio : 1;
         /// <summary>รับภาพจากกล้องบน thread แยก — คัดลอก JPEG หลาย MB ไม่ไปถ่วง UI thread</summary>
         private CaptureExecutor? captureExecutor;
         /// <summary>การถ่ายที่ยังรอผล — ยกเลิกให้เองตอน <see cref="DisconnectHandler"/> ไม่งั้นผู้รอค้างตลอดไป</summary>
@@ -97,11 +120,12 @@ namespace Caminco.Controls
                 .Build();
             controller.ImageCaptureResolutionSelector = BuildCaptureResolution(VirtualView.Resolution, VirtualView.PreferredSize);
             controller.ImageCaptureMode = ImageCapture.CaptureModeMaximizeQuality;
-            // ค่าเริ่มต้นของ CameraX คือกล้องหลังตัวแรกที่ระบบรายงาน บางรุ่นเป็นเลนส์ ultra wide (ภาพบิดขอบ, ไม่มี autofocus)
-            controller.CameraSelector = new CameraSelector.Builder()
-                .RequireLensFacing(CameraSelector.LensFacingBack)!
-                .AddCameraFilter(new MainCameraFilter(Context))!
-                .Build();
+            lenses = detectedLenses ??= DetectLenses(Context);
+            onUltraWide = false;
+            switchingLens = false;
+            pendingZoomRatio = null;
+            lastZoomState = null;
+            controller.CameraSelector = BuildCameraSelector(ultraWide: false);
             controller.TapToFocusEnabled = true;
             controller.PinchToZoomEnabled = true;
             tapToFocusObserver = new TapToFocusObserver(this);
@@ -109,11 +133,157 @@ namespace Caminco.Controls
             // STREAMING เมื่อได้ภาพแรกจากกล้อง — กล้องค้าง (service กล้องของเครื่องล่ม) จะไม่ถึงสถานะนี้
             previewStreamObserver = new PreviewStreamObserver(this);
             platformView.PreviewStreamState!.Observe(owner, previewStreamObserver);
+            // ซูมจาก slider หรือบีบนิ้ว — แจ้งหน้าจอให้ slider/ตัวเลขตรงกับกล้อง
+            zoomStateObserver = new ZoomStateObserver(this);
+            controller.ZoomState!.Observe(owner, zoomStateObserver);
 
             platformView.Controller = controller;
             controller.BindToLifecycle(owner);
             controller.EnableTorch(VirtualView.TorchOn);
             VirtualView.IsCameraBound = true;
+        }
+
+        /// <summary>
+        /// ค่าเริ่มต้นของ CameraX คือกล้องหลังตัวแรกที่ระบบรายงาน บางรุ่นเป็นเลนส์ ultra wide (ภาพบิดขอบ, ไม่มี autofocus)
+        /// จึงเลือกกล้องหลักเอง — ยกเว้นตอนซูมต่ำกว่า 1x ที่ตั้งใจใช้เลนส์มุมกว้างพิเศษ
+        /// </summary>
+        private CameraSelector BuildCameraSelector(bool ultraWide)
+        {
+            var builder = new CameraSelector.Builder().RequireLensFacing(CameraSelector.LensFacingBack)!;
+            builder.AddCameraFilter(ultraWide && lenses.UltraWideId is { } id ? new CameraIdFilter(id) : new MainCameraFilter(Context));
+            return builder.Build();
+        }
+
+        /// <summary>ซูมเป็นเท่าเทียบกับกล้องหลัก — ต่ำกว่า 1 สลับไปเลนส์มุมกว้างพิเศษ (ถ้ามี)</summary>
+        private void SetZoomRatio(double ratio)
+        {
+            if (controller == null)
+                return;
+
+            var useUltraWide = lenses.UltraWideId != null && ratio < UltraWideThreshold;
+            if (useUltraWide != onUltraWide)
+            {
+                pendingZoomRatio = ratio;
+                SwitchLens(useUltraWide);
+                return;
+            }
+            if (switchingLens)
+            {
+                pendingZoomRatio = ratio;
+                return;
+            }
+            controller.SetZoomRatio((float)Math.Max(1, ratio / LensBaseRatio));
+        }
+
+        /// <summary>ต่ำกว่านี้ใช้เลนส์มุมกว้างพิเศษ (เผื่อทศนิยม float ไม่ให้สลับไปมาที่ 1x พอดี)</summary>
+        private const double UltraWideThreshold = 0.999;
+
+        private void SwitchLens(bool ultraWide)
+        {
+            if (controller is not { } camera)
+                return;
+
+            onUltraWide = ultraWide;
+            switchingLens = true;
+            var generation = ++lensGeneration;
+            try
+            {
+                // CameraX ปิดกล้องเดิมแล้วเปิดกล้องใหม่ (จอดำแวบหนึ่ง) — ไม่สำเร็จจะคืนกล้องเดิมแล้วโยน exception
+                camera.CameraSelector = BuildCameraSelector(ultraWide);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"switch lens failed: {ex}");
+                if (ultraWide)
+                    lenses = LensSetup.None; // แอพเปิดเลนส์นี้ไม่ได้ — เลิกใช้ ซูมได้แค่ 1x ขึ้นไป
+                onUltraWide = false;
+                switchingLens = false;
+                pendingZoomRatio = null;
+                ReportZoom();
+                return;
+            }
+            _ = FinishLensSwitchAsync(camera, generation);
+        }
+
+        /// <summary>
+        /// กล้องใหม่ต้องเปิดเสร็จก่อนถึงจะรับคำสั่งซูม/ไฟฉายได้ (ก่อนหน้านั้น CameraX ตอบ "Camera is not active")
+        /// — ลองสั่งซูมซ้ำจนสำเร็จ แล้วค่อยใช้ค่าซูมล่าสุดที่ผู้ใช้เลื่อนไประหว่างรอ
+        /// </summary>
+        private async Task FinishLensSwitchAsync(LifecycleCameraController camera, int generation)
+        {
+            for (var attempt = 0; attempt < 40; attempt++)
+            {
+                await Task.Delay(100);
+                if (generation != lensGeneration || controller != camera)
+                    return;
+
+                var ratio = pendingZoomRatio ?? LensBaseRatio;
+                var cameraRatio = Math.Max(1, ratio / LensBaseRatio);
+                if (!await SucceededAsync(camera.SetZoomRatio((float)cameraRatio)))
+                    continue;
+                if (generation != lensGeneration || controller != camera)
+                    return;
+
+                switchingLens = false;
+                camera.EnableTorch(VirtualView?.TorchOn ?? false);
+                var latest = pendingZoomRatio;
+                pendingZoomRatio = null;
+                if (latest is { } next && Math.Abs(next - ratio) > 0.001)
+                    SetZoomRatio(next);
+                else if (lastZoomState is { } state && Math.Abs(state.ZoomRatio - cameraRatio) < 0.01)
+                    ReportZoom(); // ซูมไม่เปลี่ยน (เช่น 1.0) CameraX ไม่แจ้งซ้ำ
+                return;
+            }
+            if (generation == lensGeneration)
+                switchingLens = false;
+        }
+
+        private Task<bool> SucceededAsync(Google.Common.Util.Concurrent.IListenableFuture? future)
+        {
+            if (future == null)
+                return Task.FromResult(false);
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            future.AddListener(new Java.Lang.Runnable(() =>
+            {
+                try
+                {
+                    future.Get();
+                    done.TrySetResult(true);
+                }
+                catch (Exception)
+                {
+                    done.TrySetResult(false);
+                }
+            }), ContextCompat.GetMainExecutor(Context));
+            return done.Task;
+        }
+
+        private void OnZoomState(IZoomState state)
+        {
+            lastZoomState = state;
+            if (switchingLens)
+                return; // ค่าของกล้องใหม่ที่ยังไม่ได้ตั้งซูม — รอให้สลับเสร็จ
+
+            if (!onUltraWide)
+                mainMaxZoomRatio = state.MaxZoomRatio;
+            else if (state.ZoomRatio * LensBaseRatio >= UltraWideThreshold)
+            {
+                // บีบนิ้วซูมเข้าบนเลนส์มุมกว้างพิเศษจนถึง 1x — กลับไปกล้องหลัก (คมกว่า มี autofocus)
+                pendingZoomRatio = state.ZoomRatio * LensBaseRatio;
+                SwitchLens(false);
+                return;
+            }
+            ReportZoom();
+        }
+
+        /// <summary>แจ้งสถานะซูมเป็นเท่าเทียบกับกล้องหลัก</summary>
+        private void ReportZoom()
+        {
+            if (lastZoomState is not { } state || VirtualView is not { } view)
+                return;
+            var min = lenses.UltraWideId != null ? lenses.UltraWideRatio : state.MinZoomRatio;
+            var max = onUltraWide ? mainMaxZoomRatio : state.MaxZoomRatio;
+            view.RaiseZoomChanged(new CameraZoomState(state.ZoomRatio * LensBaseRatio, min, max));
         }
 
         /// <summary>ปิดแล้วเปิดกล้องใหม่ (ผู้ใช้กด "ลองใหม่" เมื่อกล้องค้าง)</summary>
@@ -142,6 +312,10 @@ namespace Caminco.Controls
             if (previewStreamObserver != null)
                 platformView.PreviewStreamState?.RemoveObserver(previewStreamObserver);
             previewStreamObserver = null;
+            lensGeneration++; // ยกเลิกการสลับเลนส์ที่ค้างอยู่
+            if (zoomStateObserver != null)
+                controller?.ZoomState?.RemoveObserver(zoomStateObserver);
+            zoomStateObserver = null;
             VirtualView?.IsPreviewStreaming = false;
             VirtualView?.IsCameraBound = false;
             controller?.Unbind();
@@ -315,17 +489,7 @@ namespace Caminco.Controls
                 if (context.GetSystemService(Android.Content.Context.CameraService) is not CameraManager manager)
                     return [];
 
-                var backIds = manager.GetCameraIdList()
-                    .Where(id => manager.GetCameraCharacteristics(id).Get(CameraCharacteristics.LensFacing!) is Java.Lang.Integer facing
-                                 && facing.IntValue() == (int)LensFacing.Back)
-                    .ToList();
-                var mainId = backIds
-                    .Select(id => (Id: id, Score: ScoreCamera(manager, id)))
-                    .Where(c => c.Score != null)
-                    .OrderBy(c => c.Score!.Value.NoAutofocus)
-                    .ThenBy(c => c.Score!.Value.Distance)
-                    .Select(c => c.Id)
-                    .FirstOrDefault() ?? backIds.FirstOrDefault();
+                var mainId = FindMainCameraId(manager, BackCameraIds(manager));
                 if (mainId == null)
                     return [];
 
@@ -350,29 +514,95 @@ namespace Caminco.Controls
             }
         }
 
+        private static List<string> BackCameraIds(CameraManager manager)
+            => manager.GetCameraIdList()
+                .Where(id => manager.GetCameraCharacteristics(id).Get(CameraCharacteristics.LensFacing!) is Java.Lang.Integer facing
+                             && facing.IntValue() == (int)LensFacing.Back)
+                .ToList();
+
+        /// <summary>กล้องหลัก (wide) — เกณฑ์เดียวกับ <see cref="MainCameraFilter"/></summary>
+        private static string? FindMainCameraId(CameraManager manager, List<string> backIds)
+            => backIds
+                .Select(id => (Id: id, Score: ScoreCamera(manager, id)))
+                .Where(c => c.Score != null)
+                .OrderBy(c => c.Score!.Value.NoAutofocus)
+                .ThenBy(c => c.Score!.Value.Distance)
+                .Select(c => c.Id)
+                .FirstOrDefault() ?? backIds.FirstOrDefault();
+
+        /// <summary>
+        /// หาเลนส์มุมกว้างพิเศษที่แยกเป็นอีกกล้อง (ระยะเทียบ 35mm สั้นกว่ากล้องหลักชัดเจน) — ถ้ากล้องหลักซูมต่ำกว่า 1x ได้เอง
+        /// (logical multi-camera เช่น Pixel) ไม่ต้องสลับกล้อง
+        /// </summary>
+        private static LensSetup DetectLenses(Android.Content.Context context)
+        {
+            try
+            {
+                if (context.GetSystemService(Android.Content.Context.CameraService) is not CameraManager manager)
+                    return LensSetup.None;
+
+                var backIds = BackCameraIds(manager);
+                if (FindMainCameraId(manager, backIds) is not { } mainId || EquivalentFocalMm(manager, mainId) is not { } mainFocal)
+                    return LensSetup.None;
+
+                if (OperatingSystem.IsAndroidVersionAtLeast(30)
+                    && manager.GetCameraCharacteristics(mainId).Get(CameraCharacteristics.ControlZoomRatioRange!) is Android.Util.Range range
+                    && range.Lower is Java.Lang.Float lower && lower.FloatValue() < UltraWideThreshold)
+                    return LensSetup.None;
+
+                var ultraWide = backIds
+                    .Where(id => id != mainId)
+                    .Select(id => (Id: id, Focal: EquivalentFocalMm(manager, id)))
+                    .Where(c => c.Focal is { } focal && focal < mainFocal * 0.8)
+                    .OrderBy(c => c.Focal)
+                    .FirstOrDefault();
+                return ultraWide.Id != null ? new LensSetup(ultraWide.Id, ultraWide.Focal!.Value / mainFocal) : LensSetup.None;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"detect lenses failed: {ex}");
+                return LensSetup.None;
+            }
+        }
+
+        /// <summary>เลนส์มุมกว้างพิเศษ (id กล้อง, เท่าของภาพเทียบกับกล้องหลัก เช่น 0.52) — null = ไม่มี/ไม่ต้องสลับ</summary>
+        private sealed record LensSetup(string? UltraWideId, double UltraWideRatio)
+        {
+            public static readonly LensSetup None = new(null, 1);
+        }
+
+        /// <summary>เลือกกล้องตาม id (เลนส์มุมกว้างพิเศษ)</summary>
+        private sealed class CameraIdFilter(string cameraId) : Java.Lang.Object, ICameraFilter
+        {
+            public IList<ICameraInfo>? Filter(IList<ICameraInfo>? cameraInfos)
+                => cameraInfos?.Where(info => Camera2CameraInfo.From(info).CameraId == cameraId).ToList() ?? [];
+        }
+
+        /// <summary>ระยะโฟกัสเทียบฟิล์ม 35mm ของเลนส์ที่กว้างที่สุดของกล้องนี้ — null = อ่านข้อมูลเลนส์ไม่ได้</summary>
+        private static double? EquivalentFocalMm(CameraManager manager, string id)
+        {
+            const double FullFrameDiagonalMm = 43.27; // เส้นทแยงฟิล์ม 35mm
+            var chars = manager.GetCameraCharacteristics(id);
+            var focalLengths = chars.Get(CameraCharacteristics.LensInfoAvailableFocalLengths!) is Java.Lang.Object fl
+                ? JNIEnv.GetArray<float>(fl.Handle)
+                : null;
+            if (focalLengths is not { Length: > 0 } || chars.Get(CameraCharacteristics.SensorInfoPhysicalSize!) is not Android.Util.SizeF sensor)
+                return null;
+            var diagonal = Math.Sqrt(sensor.Width * sensor.Width + sensor.Height * sensor.Height);
+            return diagonal > 0 ? focalLengths.Min() * FullFrameDiagonalMm / diagonal : null;
+        }
+
         /// <summary>คะแนนความเป็นกล้องหลัก (wide) ของกล้อง id นี้ — น้อย = ใกล้กล้องหลักมากกว่า, null = อ่านข้อมูลเลนส์ไม่ได้</summary>
         internal static (bool NoAutofocus, double Distance)? ScoreCamera(CameraManager manager, string id)
         {
             const double MainEquivalentFocalMm = 26;
-            const double FullFrameDiagonalMm = 43.27; // เส้นทแยงฟิล์ม 35mm
-            {
-                var chars = manager.GetCameraCharacteristics(id);
+            if (EquivalentFocalMm(manager, id) is not { } equivalent)
+                return null;
 
-                var focalLengths = chars.Get(CameraCharacteristics.LensInfoAvailableFocalLengths!) is Java.Lang.Object fl
-                    ? JNIEnv.GetArray<float>(fl.Handle)
-                    : null;
-                if (focalLengths is not { Length: > 0 } || chars.Get(CameraCharacteristics.SensorInfoPhysicalSize!) is not Android.Util.SizeF sensor)
-                    return null;
-
-                var diagonal = Math.Sqrt(sensor.Width * sensor.Width + sensor.Height * sensor.Height);
-                if (diagonal <= 0)
-                    return null;
-                var equivalent = focalLengths.Min() * FullFrameDiagonalMm / diagonal;
-
-                // ระยะโฟกัสใกล้สุด 0 = fixed focus (มักเป็น ultra wide)
-                var minFocus = chars.Get(CameraCharacteristics.LensInfoMinimumFocusDistance!) is Java.Lang.Float f ? f.FloatValue() : 0f;
-                return (minFocus <= 0, Math.Abs(equivalent - MainEquivalentFocalMm));
-            }
+            // ระยะโฟกัสใกล้สุด 0 = fixed focus (มักเป็น ultra wide)
+            var chars = manager.GetCameraCharacteristics(id);
+            var minFocus = chars.Get(CameraCharacteristics.LensInfoMinimumFocusDistance!) is Java.Lang.Float f ? f.FloatValue() : 0f;
+            return (minFocus <= 0, Math.Abs(equivalent - MainEquivalentFocalMm));
         }
 
         /// <summary>
@@ -415,6 +645,17 @@ namespace Caminco.Controls
         {
             public void OnChanged(Java.Lang.Object? value)
                 => handler.VirtualView?.IsPreviewStreaming = value == PreviewView.StreamState.Streaming;
+        }
+
+        /// <summary>ส่งสถานะซูมของ CameraX ไปที่ <see cref="SdCamera.ZoomChanged"/></summary>
+        private sealed class ZoomStateObserver(SdCameraHandler handler) : Java.Lang.Object, IObserver
+        {
+            public void OnChanged(Java.Lang.Object? value)
+            {
+                // ค่าจาก LiveData มาเป็น Java.Lang.Object ธรรมดา (คลาส implement ภายใน CameraX) — "is IZoomState" ไม่ผ่าน ต้อง JavaCast
+                if (value?.JavaCast<IZoomState>() is { } state)
+                    handler.OnZoomState(state);
+            }
         }
 
         /// <summary>จำเวลาที่ผู้ใช้แตะเพื่อโฟกัส (TapToFocusInfo.FocusState = STARTED)</summary>
