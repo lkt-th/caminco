@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="456" height="456" fill="#FFFFFF" />
+<!-- พื้นหลังไอคอนแอพ (adaptive icon background) — ไล่สีฟ้า Caminco แบบเดียวกับไอคอนใน store-assets/src/assets.html (แบบ C) -->
+<svg width="456" height="456" viewBox="0 0 512 512" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="teal" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#22BCD4" />
+            <stop offset="0.55" stop-color="#1499AE" />
+            <stop offset="1" stop-color="#0C6372" />
+        </linearGradient>
+        <radialGradient id="shine" cx="128" cy="77" r="410" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22" />
+            <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+        </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="512" height="512" fill="url(#teal)" />
+    <rect x="0" y="0" width="512" height="512" fill="url(#shine)" />
 </svg>

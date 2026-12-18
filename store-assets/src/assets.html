@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Caminco store assets</title>
+<!--
+  แหล่งของกราฟิกสำหรับ Google Play — เลือกชิ้นด้วย hash: #icon #feature #s1 … #s5
+  เรนเดอร์เป็น PNG ด้วย store-assets/render.ps1 (Chrome headless)
+  หน้าจอแอพในภาพจำลองจาก Views/*.xaml/*.cs (สี ฟอนต์ ไอคอน ข้อความเดียวกับแอพจริง)
+-->
+<style>
+@font-face { font-family: Prompt; src: url(../../Caminco/Resources/Fonts/Prompt-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Prompt; src: url(../../Caminco/Resources/Fonts/Prompt-Medium.ttf); font-weight: 500 800; }
+@font-face { font-family: MI; src: url(../../Caminco/Resources/Fonts/MaterialIconsRound-Regular.otf); }
+
+:root {
+  --primary: #17A2B8; --primary-dark: #117A8B; --soft: #E8F6F8;
+  --page: #F3F5F7; --stroke: #E4E8EC; --text: #1B2631; --text2: #5F6B76; --muted: #94A0AB;
+  --overlay: rgba(0,0,0,.6); --accent: #FF7A00;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; overflow: hidden; }
+body { font-family: Prompt, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+.mi { font-family: MI; font-weight: normal; font-style: normal; line-height: 1; display: inline-block; letter-spacing: 0; }
+.asset { position: relative; overflow: hidden; }
+
+/* ===== พื้นหลังแบรนด์ ===== */
+.brand-bg {
+  background:
+    radial-gradient(circle at 85% 8%, rgba(255,255,255,.18) 0, rgba(255,255,255,0) 38%),
+    radial-gradient(circle at 0% 100%, rgba(255,122,0,.22) 0, rgba(255,122,0,0) 42%),
+    linear-gradient(160deg, #1CB3CB 0%, #138EA2 48%, #0C5F6E 100%);
+}
+.deco-ring { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.12); }
+
+/* ===== กรอบโทรศัพท์ ===== */
+.phone {
+  position: absolute; background: #0E161B; border-radius: 78px; padding: 18px;
+  box-shadow: 0 40px 90px rgba(0,20,30,.45), 0 0 0 3px rgba(255,255,255,.08) inset;
+}
+.phone .screen { position: relative; overflow: hidden; border-radius: 62px; background: #000; }
+.phone .screen > .app { position: absolute; left: 0; top: 0; width: 393px; height: 852px; transform-origin: 0 0; }
+.punch { position: absolute; top: 12px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #05090B; z-index: 50; }
+
+/* ===== แอพ: ทั่วไป ===== */
+.app { font-size: 14px; overflow: hidden; }
+.statusbar { position: absolute; left: 0; right: 0; top: 0; height: 30px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 13px; font-weight: 500; z-index: 40; }
+.statusbar .icons { display: flex; gap: 4px; align-items: center; }
+.statusbar .icons .mi { font-size: 15px; }
+.navbar { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: flex; justify-content: center; align-items: center; z-index: 40; }
+.navbar i { width: 108px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.85); }
+.navbar.dark i { background: rgba(0,0,0,.75); }
+
+/* หน้าแรก */
+.main { background: var(--page); }
+.appbar { position: absolute; top: 0; left: 0; right: 0; height: 86px; padding-top: 30px; background: var(--primary); color: #fff; display: flex; align-items: center; padding-left: 20px; padding-right: 8px; font-size: 20px; font-weight: 500; }
+.appbar .sp { flex: 1; }
+.appbar .mi { font-size: 24px; padding: 8px; }
+.main .content { position: absolute; top: 86px; left: 0; right: 0; bottom: 108px; padding: 16px 16px 0; overflow: hidden; }
+.card { background: #fff; border: 1px solid var(--stroke); border-radius: 16px; padding: 16px; }
+.chip { width: 44px; height: 44px; border-radius: 12px; background: var(--soft); display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.chip .mi { font-size: 24px; color: var(--primary-dark); }
+.row { display: flex; align-items: center; gap: 12px; }
+.overline { font-size: 13px; color: var(--text2); }
+.caption { font-size: 13px; color: var(--muted); }
+.section { font-size: 16px; font-weight: 600; }
+.tonal { flex: 1; height: 44px; border-radius: 12px; background: var(--soft); color: var(--primary-dark); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+.tonal .mi { font-size: 18px; }
+.hist { margin: 8px 0; padding: 12px; }
+.hist .v { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bottombar { position: absolute; left: 0; right: 0; bottom: 24px; height: 84px; background: #fff; padding: 12px 16px 16px; display: flex; gap: 12px; box-shadow: 0 -2px 12px rgba(0,0,0,.08); }
+.bigbtn { flex: 1; height: 56px; border-radius: 14px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.bigbtn.dark { background: var(--primary-dark); }
+.bigbtn .mi { font-size: 22px; }
+.main .navbar { background: #fff; }
+
+/* หน้ากล้อง */
+.cam { background: #000; color: #fff; }
+.scene { position: absolute; inset: 0; }
+.cam-header { position: absolute; top: 30px; left: 0; right: 0; background: var(--overlay); padding: 14px 16px; text-align: center; z-index: 10; }
+.cam-header .t { font-size: 16px; }
+.cam-header .d { font-size: 14px; color: #E1E1E1; }
+.cam-menu { position: absolute; top: 30px; right: 4px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; z-index: 11; }
+.cam-menu .mi { font-size: 26px; }
+.cam-bottom { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 10; }
+.cmdbar { width: 100%; background: var(--overlay); padding: 10px 0; display: flex; gap: 10px; }
+.cmd { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; }
+.cmd .mi { font-size: 26px; }
+.zoom { background: var(--overlay); border-radius: 24px; padding: 4px 12px 2px 8px; display: grid; grid-template-columns: 44px 240px; grid-template-rows: 16px 30px; align-items: center; }
+.zoom .lbl { grid-row: 1 / 3; text-align: center; font-size: 14px; }
+.zoom .ticks { position: relative; height: 16px; font-size: 11px; color: rgba(255,255,255,.85); }
+.zoom .ticks span { position: absolute; width: 28px; margin-left: -14px; text-align: center; }
+.track { position: relative; height: 30px; }
+.track::before { content: ""; position: absolute; left: 16px; right: 16px; top: 14px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.5); }
+.track .fill { position: absolute; left: 16px; top: 14px; height: 3px; border-radius: 2px; background: var(--primary); }
+.track .thumb { position: absolute; top: 6px; width: 19px; height: 19px; margin-left: -9px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.expo { position: absolute; right: 12px; top: 50%; width: 44px; height: 304px; margin-top: -152px; border-radius: 22px; background: var(--overlay); z-index: 10; display: flex; flex-direction: column; align-items: center; padding: 6px 0; }
+.expo .sun { font-size: 22px; height: 32px; display: flex; align-items: center; }
+.expo .vt { position: relative; flex: 1; width: 30px; }
+.expo .vt::before { content: ""; position: absolute; top: 16px; bottom: 16px; left: 14px; width: 3px; border-radius: 2px; background: rgba(255,255,255,.5); }
+.expo .vt .fill { position: absolute; left: 14px; bottom: 16px; width: 3px; border-radius: 2px; background: var(--primary); }
+.expo .vt .thumb { position: absolute; left: 6px; width: 19px; height: 19px; margin-top: -9px; border-radius: 50%; background: #fff; }
+.expo .val { font-size: 12px; height: 24px; display: flex; align-items: center; }
+.shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; border: 5px solid var(--primary); }
+.photobar { width: 100%; background: var(--overlay); padding: 14px 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.iconbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; }
+.iconbtn .mi { font-size: 26px; }
+
+/* ===== ภาพหน้าจอร้านค้า ===== */
+.shot { width: 1080px; height: 1920px; }
+.shot .cap { position: absolute; left: 70px; right: 70px; top: 112px; text-align: center; color: #fff; }
+.shot .cap h1 { font-size: 72px; font-weight: 600; line-height: 1.25; letter-spacing: -.5px; }
+.shot .cap p { margin-top: 18px; font-size: 36px; line-height: 1.45; color: rgba(255,255,255,.88); }
+.shot .cap .hl { color: #FFD9B3; }
+.float-card { position: absolute; background: #fff; border-radius: 28px; box-shadow: 0 24px 60px rgba(0,30,40,.35); padding: 28px 32px; z-index: 60; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ---------- ข้อมูลกราฟิก ----------
+const ICON_SVG = (size, rounded) => `
+<svg width="${size}" height="${size}" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22BCD4"/><stop offset=".55" stop-color="#1499AE"/><stop offset="1" stop-color="#0C6372"/>
+    </linearGradient>
+    <radialGradient id="shine" cx=".25" cy=".15" r=".8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-300%" width="140%" height="700%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#06343C" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="url(#shine)"/>
+  <g filter="url(#soft)">
+    <!-- มุมช่องมองภาพ -->
+    <g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M112 186 V140 Q112 112 140 112 H186"/>
+      <path d="M326 112 H372 Q400 112 400 140 V186"/>
+      <path d="M400 326 V372 Q400 400 372 400 H326"/>
+      <path d="M186 400 H140 Q112 400 112 372 V326"/>
+    </g>
+    <!-- แท่ง barcode -->
+    <g fill="#fff">${barsSvg()}</g>
+  </g>
+  <!-- เส้นสแกน -->
+  <rect x="128" y="246" width="256" height="20" rx="10" fill="#FF7A00" filter="url(#glow)" opacity=".9"/>
+  <rect x="128" y="248" width="256" height="16" rx="8" fill="#FF8A1F"/>
+  <rect x="150" y="252" width="212" height="5" rx="2.5" fill="#FFD2A6" opacity=".9"/>
+</svg>`;
+
+function barsSvg() {
+  // ความกว้างแท่ง/ช่องว่างสลับกัน (หน่วย px บน 512) — รวม = 224
+  const seq = [14,8, 7,8, 21,8, 7,15, 14,8, 7,8, 21,8, 7,15, 14,8];
+  const total = seq.reduce((a, b) => a + b, 0);
+  let x = 256 - total / 2, out = '';
+  seq.forEach((w, i) => { if (i % 2 === 0) out += `<rect x="${x}" y="170" width="${w}" height="172" rx="3"/>`; x += w; });
+  return out;
+}
+
+// EAN-13 จริง (อ่านได้) สำหรับฉากกล้อง
+function ean13(digits12) {
+  const d = digits12.split('').map(Number);
+  const sum = d.reduce((s, v, i) => s + v * (i % 2 ? 3 : 1), 0);
+  d.push((10 - sum % 10) % 10);
+  const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+  const R = L.map(p => p.replace(/./g, c => c === '0' ? '1' : '0'));
+  const G = R.map(p => p.split('').reverse().join(''));
+  const par = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'][d[0]];
+  let bits = '101';
+  for (let i = 1; i <= 6; i++) bits += (par[i - 1] === 'L' ? L : G)[d[i]];
+  bits += '01010';
+  for (let i = 7; i <= 12; i++) bits += R[d[i]];
+  bits += '101';
+  return { bits, text: d.join('') };
+}
+function barcodeSvg(digits12, m, h) {
+  const { bits, text } = ean13(digits12);
+  const q = 9 * m, w = bits.length * m + q * 2, guards = new Set([0,1,2,45,46,47,48,49,92,93,94]);
+  let r = '';
+  for (let i = 0; i < bits.length; i++) if (bits[i] === '1') r += `<rect x="${q + i * m}" y="0" width="${m}" height="${guards.has(i) ? h + m * 5 : h}"/>`;
+  const fs = m * 9, ty = h + m * 10;
+  const t = (s, x) => `<text x="${x}" y="${ty}" font-size="${fs}" font-family="monospace" text-anchor="middle">${s}</text>`;
+  return `<svg width="${w}" height="${ty + 2}" viewBox="0 0 ${w} ${ty + 2}" xmlns="http://www.w3.org/2000/svg"><g fill="#111">${r}
+    ${t(text[0], q - m * 5)}${t(text.slice(1, 7), q + m * 24)}${t(text.slice(7), q + m * 70)}</g></svg>`;
+}
+
+// ---------- ตัวเลือกไอคอน (id ของ gradient/filter ขึ้นต้นด้วยชื่อแบบ กันชนกันเมื่อวางหลายแบบในหน้าเดียว) ----------
+function bars(cx, y, h, unit, fill = '#fff') {
+  const seq = [2,1, 1,1, 3,1, 1,2, 2,1, 1,1, 3,1, 1,2, 2]; // แท่ง/ช่องว่างสลับกัน
+  const total = seq.reduce((a, b) => a + b, 0) * unit;
+  let x = cx - total / 2, out = '';
+  seq.forEach((w, i) => { if (i % 2 === 0) out += `<rect x="${x}" y="${y}" width="${w * unit}" height="${h}" rx="${unit * .4}" fill="${fill}"/>`; x += w * unit; });
+  return out;
+}
+function scanLine(p, x1, x2, y, h = 16) {
+  return `<rect x="${x1}" y="${y - h / 2 - 2}" width="${x2 - x1}" height="${h + 4}" rx="${h / 2 + 2}" fill="#FF7A00" filter="url(#${p}glow)" opacity=".9"/>
+    <rect x="${x1}" y="${y - h / 2}" width="${x2 - x1}" height="${h}" rx="${h / 2}" fill="#FF8A1F"/>
+    <rect x="${x1 + 20}" y="${y - h / 2 + 4}" width="${x2 - x1 - 40}" height="${h * .3}" rx="${h * .15}" fill="#FFD2A6" opacity=".9"/>`;
+}
+const commonDefs = (p) => `
+  <filter id="${p}glow" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="9"/></filter>
+  <filter id="${p}soft" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#06343C" flood-opacity=".35"/></filter>
+  <linearGradient id="${p}teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22BCD4"/><stop offset=".55" stop-color="#1499AE"/><stop offset="1" stop-color="#0C6372"/></linearGradient>
+  <radialGradient id="${p}shine" cx=".25" cy=".15" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+const svgWrap = (size, rounded, p, bg, body) => `<svg width="${size}" height="${size}" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>${commonDefs(p)}</defs>
+  <clipPath id="${p}clip${rounded ? 1 : 0}"><rect width="512" height="512" rx="${rounded ? 112 : 0}"/></clipPath>
+  <g clip-path="url(#${p}clip${rounded ? 1 : 0})">${bg}${body}</g></svg>`;
+
+const ICON_VARIANTS = {
+  // A: ตัวกล้อง + เลนส์ที่มี barcode — สื่อทั้ง "สแกน" และ "ถ่ายรูป"
+  a: (size, rounded) => svgWrap(size, rounded, 'a',
+    `<rect width="512" height="512" fill="url(#ateal)"/><rect width="512" height="512" fill="url(#ashine)"/>`,
+    `<g filter="url(#asoft)">
+       <rect x="176" y="112" width="130" height="80" rx="24" fill="#fff"/>
+       <rect x="80" y="154" width="352" height="258" rx="60" fill="#fff"/>
+     </g>
+     <circle cx="372" cy="210" r="15" fill="#FF7A00"/>
+     <circle cx="256" cy="286" r="100" fill="#0E7383"/>
+     <circle cx="256" cy="286" r="100" fill="none" stroke="#BFE9EF" stroke-width="10"/>
+     <circle cx="256" cy="286" r="78" fill="#0B5361"/>
+     ${bars(256, 240, 92, 6.4)}
+     ${scanLine('a', 158, 354, 286, 14)}`),
+
+  // B: พื้นสว่าง มุมช่องมองภาพสีฟ้า + เลนส์กลม
+  b: (size, rounded) => svgWrap(size, rounded, 'b',
+    `<rect width="512" height="512" fill="#F2FAFB"/>`,
+    `<g fill="none" stroke="url(#bteal)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+       <path d="M104 186 V140 Q104 104 140 104 H186"/><path d="M326 104 H372 Q408 104 408 140 V186"/>
+       <path d="M408 326 V372 Q408 408 372 408 H326"/><path d="M186 408 H140 Q104 408 104 372 V326"/>
+     </g>
+     <circle cx="256" cy="256" r="104" fill="url(#bteal)" filter="url(#bsoft)"/>
+     ${bars(256, 200, 112, 6.6)}
+     ${scanLine('b', 128, 384, 256, 16)}`),
+
+  // C: ตัว C (Caminco) ที่เป็นวงเลนส์ เส้นสแกนพุ่งออกช่องเปิดของตัว C
+  c: (size, rounded) => svgWrap(size, rounded, 'c',
+    `<rect width="512" height="512" fill="url(#cteal)"/><rect width="512" height="512" fill="url(#cshine)"/>`,
+    `<path d="M361.7 167.3 A138 138 0 1 0 361.7 344.7" fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round" filter="url(#csoft)"/>
+     ${bars(246, 198, 116, 6)}
+     ${scanLine('c', 170, 432, 256, 16)}`),
+
+  // D: พื้นเข้ม รูรับแสง (aperture) สีฟ้า + เส้นสแกนส้ม
+  d: (size, rounded) => {
+    const R = 136, r = 58, lines = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (60 * k + 30) * Math.PI / 180, d = (60 * k + 150) * Math.PI / 180;
+      const x = 256 + r * Math.cos(a), y = 256 + r * Math.sin(a);
+      lines.push(`<line x1="${x}" y1="${y}" x2="${x + 220 * Math.cos(d)}" y2="${y + 220 * Math.sin(d)}"/>`);
+    }
+    const hex = Array.from({ length: 6 }, (_, k) => { const a = (60 * k + 30) * Math.PI / 180; return `${256 + r * Math.cos(a)},${256 + r * Math.sin(a)}`; }).join(' ');
+    return svgWrap(size, rounded, 'd',
+      `<rect width="512" height="512" fill="#0D2B34"/>
+       <radialGradient id="dbg" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#16485A"/><stop offset="1" stop-color="#0A1D24"/></radialGradient>
+       <rect width="512" height="512" fill="url(#dbg)"/>`,
+      `<clipPath id="dlens"><circle cx="256" cy="256" r="${R}"/></clipPath>
+       <circle cx="256" cy="256" r="${R + 18}" fill="none" stroke="#1FB5CC" stroke-opacity=".35" stroke-width="6"/>
+       <g clip-path="url(#dlens)">
+         <circle cx="256" cy="256" r="${R}" fill="url(#dteal)"/>
+         <g stroke="#0B232B" stroke-width="7" stroke-linecap="round">${lines.join('')}</g>
+         <polygon points="${hex}" fill="#0B232B"/>
+       </g>
+       ${scanLine('d', 96, 416, 256, 16)}`);
+  },
+};
+
+// ---------- ส่วนประกอบหน้าจอแอพ ----------
+const SB = `<div class="statusbar"><span>9:41</span><span class="icons"><span class="mi">&#xe1ba;</span><span class="mi">&#xe1d8;</span><span class="mi">&#xe1a4;</span></span></div>`;
+const NAV = (dark) => `<div class="navbar${dark ? ' dark' : ''}"><i></i></div>`;
+
+function zoomBar(value, frac) {
+  const x = 16 + 208 * frac;
+  const ticks = [['1', 0], ['2', .333], ['4', .666], ['8', 1]].map(([t, f]) => `<span style="left:${16 + 208 * f}px">${t}</span>`).join('');
+  return `<div class="zoom"><div class="lbl">${value}</div><div class="ticks">${ticks}</div>
+    <div class="track"><div class="fill" style="width:${x - 16}px"></div><div class="thumb" style="left:${x}px"></div></div></div>`;
+}
+function expoBar(frac, val) {
+  return `<div class="expo"><div class="sun mi">&#xe430;</div>
+    <div class="vt"><div class="fill" style="height:${208 * frac}px"></div><div class="thumb" style="top:${16 + 208 * (1 - frac)}px"></div></div>
+    <div class="val">${val}</div></div>`;
+}
+
+// ฉากโกดัง/โต๊ะทำงานเบลอ ๆ หลังกล่องพัสดุ
+function warehouseScene(opts = {}) {
+  const { boxX = 46, boxY = 250, boxW = 300, boxH = 330, rot = -3, code = '885123456789', blur = 0, zoom = 1 } = opts;
+  return `<div class="scene" style="background:
+      radial-gradient(ellipse at 20% 20%, #6E7F86 0, rgba(0,0,0,0) 45%),
+      radial-gradient(ellipse at 80% 10%, #8A8F7E 0, rgba(0,0,0,0) 40%),
+      linear-gradient(180deg, #4A5257 0%, #3B4246 55%, #6B5A44 56%, #5A4B39 100%);">
+    <div style="position:absolute;inset:0;filter:blur(6px);opacity:.85">
+      <div style="position:absolute;left:-20px;top:60px;width:150px;height:330px;background:#7E6A4E;border-radius:6px"></div>
+      <div style="position:absolute;left:-10px;top:150px;width:150px;height:8px;background:#4E4436"></div>
+      <div style="position:absolute;right:-30px;top:90px;width:170px;height:290px;background:#8C7656;border-radius:6px"></div>
+      <div style="position:absolute;right:20px;top:120px;width:70px;height:46px;background:#E9E4D8;border-radius:4px"></div>
+      <div style="position:absolute;left:30px;top:640px;width:330px;height:140px;background:#3E3328;border-radius:10px"></div>
+    </div>
+    <div style="position:absolute;left:${boxX}px;top:${boxY}px;width:${boxW}px;height:${boxH}px;transform:rotate(${rot}deg) scale(${zoom});filter:blur(${blur}px);
+        background:linear-gradient(135deg,#D5AE74 0%,#C49A5E 60%,#B48A50 100%);border-radius:6px;box-shadow:0 30px 50px rgba(0,0,0,.45)">
+      <div style="position:absolute;left:0;right:0;top:0;height:34px;background:linear-gradient(#C89E62,#BF9355);border-bottom:2px solid rgba(0,0,0,.12)"></div>
+      <div style="position:absolute;left:${boxW / 2 - 22}px;top:0;width:44px;height:${boxH}px;background:rgba(222,205,170,.55)"></div>
+      <div style="position:absolute;left:36px;top:${boxH * .30}px;width:${boxW - 72}px;background:#FBFAF6;border-radius:6px;padding:12px 12px 10px;box-shadow:0 2px 6px rgba(0,0,0,.18)">
+        <div style="font-size:11px;color:#333;font-weight:600;letter-spacing:.5px">CAMINCO LOGISTICS</div>
+        <div style="font-size:9px;color:#666;margin-bottom:8px">ITEM 24 PCS · LOT 2026-12</div>
+        <div style="display:flex;justify-content:center">${barcodeSvg(code, 2, 70)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function scanScreen({ title = 'วางจุดแดงให้ตรง Barcode', desc = 'หรือป้อนข้อมูลด้วยตนเอง', manual = true } = {}) {
+  return `<div class="app cam">${warehouseScene({ boxX: 46, boxY: 238 })}
+    <!-- viewfinder (ViewfinderMode) + จุดเล็ง (AimMode) -->
+    <div style="position:absolute;left:36px;top:300px;width:321px;height:220px;border-radius:14px;box-shadow:0 0 0 1000px rgba(0,0,0,.42);z-index:5"></div>
+    <div style="position:absolute;left:50%;top:410px;width:14px;height:14px;margin:-7px;border-radius:50%;background:#FF2D2D;box-shadow:0 0 0 3px rgba(255,45,45,.35),0 0 12px #ff2d2d;z-index:6"></div>
+    ${SB}
+    <div class="cam-header"><div class="t">${title}</div>${desc ? `<div class="d">${desc}</div>` : ''}</div>
+    <div class="cam-menu"><span class="mi">&#xe5d4;</span></div>
+    ${expoBar(.5, '0')}
+    <div class="cam-bottom">${zoomBar('1.6x', .23)}
+      <div class="cmdbar"><div class="cmd"><span class="mi">&#xe3e6;</span>แฟลช</div>${manual ? `<div class="cmd"><span class="mi">&#xe312;</span>ป้อนด้วยตนเอง</div>` : ''}</div>
+    </div>${NAV()}</div>`;
+}
+
+const thumb = `<div style="position:absolute;inset:0;background:linear-gradient(180deg,#4A5257 0 55%,#5A4B39 55%)"></div>
+  <div style="position:absolute;left:10px;top:10px;width:24px;height:26px;background:#C9A064;border-radius:2px;transform:rotate(-4deg)"></div>
+  <div style="position:absolute;left:14px;top:17px;width:16px;height:8px;background:#FBFAF6"></div>`;
+
+function mainScreen() {
+  const items = [
+    ['&#xe157;', 'https://shop.example.com/p/885123456789', 'QR Code · วันนี้ 14:32'],
+    ['&#xe8f3;', '8851234567898', 'EAN-13 · วันนี้ 14:28'],
+    ['photo', 'IMG_20261218_141502.jpg', 'รูปถ่าย · วันนี้ 14:15'],
+    ['&#xe8f3;', 'SN-TH-2026-00871', 'Code 128 · วันนี้ 13:50 · SDA'],
+    ['&#xe00a;', 'INV-2026-12-0042', 'QR Code · เมื่อวาน 17:05'],
+    ['&#xe312;', 'PO-58821', 'ป้อนเอง · เมื่อวาน 16:40'],
+  ];
+  const hist = items.map(([g, v, s]) => `<div class="card hist"><div class="row">
+      ${g === 'photo' ? `<div class="chip" style="position:relative;background:#11181F">${thumb}</div>` : `<div class="chip"><span class="mi" style="font-size:22px">${g}</span></div>`}
+      <div style="min-width:0;flex:1"><div class="v">${v}</div><div class="caption">${s}</div></div></div></div>`).join('');
+  return `<div class="app main">${SB}
+    <div class="appbar"><span>Caminco</span><span class="sp"></span><span class="mi">&#xe5d4;</span></div>
+    <div class="content">
+      <div class="card" style="margin-bottom:20px">
+        <div class="row"><div class="chip"><span class="mi">&#xe157;</span></div>
+          <div><div class="overline">ผลการสแกนล่าสุด</div><div class="caption">QR Code · วันนี้ 14:32</div></div></div>
+        <div style="font-size:20px;font-weight:600;margin:14px 0;word-break:break-all;line-height:1.35">https://shop.example.com/p/885123456789</div>
+        <div style="display:flex;gap:8px">
+          <div class="tonal"><span class="mi">&#xf08a;</span>คัดลอก</div>
+          <div class="tonal"><span class="mi">&#xe80d;</span>แชร์</div>
+          <div class="tonal"><span class="mi">&#xe89e;</span>เปิดลิงก์</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px;margin-bottom:4px">
+        <span class="section">ประวัติ</span><span class="caption">6 รายการ</span></div>
+      ${hist}
+    </div>
+    <div class="bottombar">
+      <div class="bigbtn"><span class="mi">&#xf206;</span>สแกน</div>
+      <div class="bigbtn dark"><span class="mi">&#xe412;</span>ถ่ายรูป</div>
+    </div>${NAV(true)}</div>`;
+}
+
+function photoScreen() {
+  return `<div class="app cam">${warehouseScene({ boxX: 40, boxY: 230, boxW: 313, boxH: 360, rot: 2, code: '885987654321' })}
+    ${SB}
+    <div class="cam-header"><div class="t">ถ่ายรูป</div></div>
+    <div class="cam-menu"><span class="mi">&#xe5d4;</span></div>
+    ${expoBar(.68, '+1.0')}
+    <div class="cam-bottom">${zoomBar('2.0x', .333)}
+      <div class="photobar">
+        <div class="iconbtn"><span class="mi">&#xe3e7;</span>แฟลชเปิด</div>
+        <div class="shutter"></div>
+        <div class="iconbtn"><span class="mi">&#xe5cd;</span>ปิด</div>
+      </div>
+    </div>${NAV()}</div>`;
+}
+
+function editScreen() {
+  // ชั้นตรวจ/แก้ไขรูป: แถบเครื่องมือบน, รูป + กรอบครอบตัด, แถบปุ่มล่าง
+  return `<div class="app cam" style="background:#000">${SB}
+    <div style="position:absolute;top:30px;left:0;right:0;background:var(--overlay);padding:8px 16px;display:grid;grid-template-columns:1fr 1fr 1fr">
+      <div class="iconbtn"><span class="mi">&#xe419;</span>หมุนซ้าย</div>
+      <div class="iconbtn"><span class="mi">&#xe41a;</span>หมุนขวา</div>
+      <div class="iconbtn"><span class="mi">&#xf053;</span>เริ่มใหม่</div>
+    </div>
+    <div style="position:absolute;left:16px;right:16px;top:118px;height:560px;overflow:hidden">
+      <div style="position:absolute;inset:0;transform:scale(1.0)">${warehouseScene({ boxX: 30, boxY: 110, boxW: 300, boxH: 340, rot: 2, code: '885987654321' })}</div>
+      <!-- กรอบครอบตัด -->
+      <div style="position:absolute;left:44px;top:138px;width:274px;height:290px;box-shadow:0 0 0 1000px rgba(0,0,0,.55);border:2px solid #fff">
+        <div style="position:absolute;inset:0;background:
+          linear-gradient(90deg,transparent 33%,rgba(255,255,255,.45) 33%,rgba(255,255,255,.45) calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,rgba(255,255,255,.45) 66%,rgba(255,255,255,.45) calc(66% + 1px),transparent calc(66% + 1px)),
+          linear-gradient(0deg,transparent 33%,rgba(255,255,255,.45) 33%,rgba(255,255,255,.45) calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,rgba(255,255,255,.45) 66%,rgba(255,255,255,.45) calc(66% + 1px),transparent calc(66% + 1px))"></div>
+        ${[['-5px','-5px','top','left'],['-5px','-5px','top','right'],['-5px','-5px','bottom','left'],['-5px','-5px','bottom','right']].map(([a,b,v,h]) =>
+          `<div style="position:absolute;${v}:${a};${h}:${b};width:26px;height:26px;border-${v}:5px solid var(--primary);border-${h}:5px solid var(--primary)"></div>`).join('')}
+      </div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:30px;background:var(--overlay);padding:12px 16px;display:grid;grid-template-columns:1fr 2fr;gap:12px;align-items:center">
+      <div class="iconbtn"><span class="mi">&#xe042;</span>ถ่ายใหม่</div>
+      <div class="bigbtn" style="height:52px"><span class="mi">&#xe5ca;</span>ใช้รูปนี้</div>
+    </div>${NAV()}</div>`;
+}
+
+// ---------- ตัวประกอบภาพ ----------
+function phone(inner, { x, y, w }) {
+  const sw = w - 36, s = sw / 393, sh = Math.round(852 * s);
+  return `<div class="phone" style="left:${x}px;top:${y}px;width:${w}px">
+    <div class="screen" style="width:${sw}px;height:${sh}px"><div class="punch"></div>
+      ${inner.replace('<div class="app', `<div style="transform:scale(${s})" class="app`)}</div></div>`;
+}
+
+function shot(title, sub, screen, extra = '') {
+  return `<div class="asset shot brand-bg">
+    <div class="deco-ring" style="width:900px;height:900px;left:-420px;top:980px"></div>
+    <div class="deco-ring" style="width:620px;height:620px;right:-300px;top:-180px"></div>
+    <div class="cap"><h1>${title}</h1><p>${sub}</p></div>
+    ${phone(screen, { x: 200, y: 448, w: 680 })}${extra}</div>`;
+}
+
+const ASSETS = {
+  icon: () => `<div class="asset" style="width:512px;height:512px">${ICON_VARIANTS.c(512, false)}</div>`,
+  'icon-preview': () => `<div class="asset" style="width:512px;height:512px">${ICON_VARIANTS.c(512, true)}</div>`,
+  'icon-options': () => {
+    const opts = [['เดิม', ICON_SVG], ['A · กล้อง + barcode', ICON_VARIANTS.a], ['B · พื้นสว่าง', ICON_VARIANTS.b],
+                  ['C · ตัว C', ICON_VARIANTS.c], ['D · รูรับแสง', ICON_VARIANTS.d]];
+    const col = ([name, fn]) => `<div style="width:270px;display:flex;flex-direction:column;align-items:center;gap:22px">
+      <div style="font-size:24px;font-weight:600">${name}</div>
+      <div style="filter:drop-shadow(0 8px 18px rgba(0,0,0,.18))">${fn(200, true)}</div>
+      <div style="display:flex;gap:18px;align-items:center;background:#E9EEF1;border-radius:20px;padding:14px 18px">
+        <div style="width:96px;height:96px;border-radius:50%;overflow:hidden">${fn(96, false)}</div>
+        <div style="width:48px;height:48px;border-radius:50%;overflow:hidden">${fn(48, false)}</div></div>
+      <div style="display:flex;gap:18px;align-items:center;background:#1B2631;border-radius:20px;padding:14px 18px">
+        <div style="width:96px;height:96px;border-radius:24px;overflow:hidden">${fn(96, false)}</div>
+        <div style="width:48px;height:48px;border-radius:12px;overflow:hidden">${fn(48, false)}</div></div></div>`;
+    return `<div class="asset" style="width:1400px;height:620px;background:#fff;display:flex;justify-content:center;gap:6px;padding-top:36px">${opts.map(col).join('')}</div>`;
+  },
+  ...Object.fromEntries(Object.entries(ICON_VARIANTS).map(([k, fn]) => [`icon-${k}`, () => `<div class="asset" style="width:512px;height:512px">${fn(512, false)}</div>`])),
+
+  feature: () => `<div class="asset brand-bg" style="width:1024px;height:500px">
+    <div class="deco-ring" style="width:520px;height:520px;left:-200px;top:-260px"></div>
+    <div class="deco-ring" style="width:700px;height:700px;right:-160px;top:-120px;border-color:rgba(255,255,255,.08)"></div>
+    <div style="position:absolute;left:72px;top:92px;display:flex;align-items:center;gap:26px">
+      <div style="width:128px;height:128px;filter:drop-shadow(0 14px 24px rgba(0,30,40,.35))">${ICON_VARIANTS.c(128, true)}</div>
+      <div style="color:#fff"><div style="font-size:74px;font-weight:600;line-height:1;letter-spacing:-1px">Caminco</div>
+        <div style="font-size:24px;margin-top:10px;color:rgba(255,255,255,.85)">Barcode · QR Code · กล้องถ่ายรูป</div></div>
+    </div>
+    <div style="position:absolute;left:74px;top:262px;width:520px;color:#fff;font-size:30px;line-height:1.4;font-weight:500">
+      สแกนไว ถ่ายรูปชัด<br><span style="color:#FFD9B3">เชื่อมต่อกับแอพของคุณได้ทันที</span></div>
+    <div style="position:absolute;left:74px;top:374px;display:flex;gap:12px">
+      ${['16 รูปแบบ Barcode', 'ซูม · ปรับแสง · แฟลช', 'Android Intent'].map(t =>
+        `<div style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:20px;padding:6px 15px;font-size:16px">${t}</div>`).join('')}
+    </div>
+    <div style="position:absolute;left:712px;top:44px;transform:rotate(8deg);transform-origin:top left">
+      ${phone(scanScreen(), { x: 0, y: 0, w: 300 })}</div>
+  </div>`,
+
+  s1: () => shot('สแกน Barcode &amp; QR Code', 'อ่านไว แม่นยำ รองรับ <span class="hl">16 รูปแบบ</span><br>เล็งจุดแดงแล้วได้ผลทันที', scanScreen()),
+  s2: () => shot('ผลลัพธ์และประวัติ<br>ครบในที่เดียว', 'คัดลอก แชร์ หรือเปิดลิงก์ได้ในแตะเดียว', mainScreen()),
+  s3: () => shot('ถ่ายรูปคมชัด', 'ซูม ปรับแสง และเปิดแฟลชได้<br>จากหน้าจอเดียว', photoScreen()),
+  s4: () => shot('หมุนและครอบตัดรูป', 'แก้ไขให้พอดีก่อนบันทึกลงคลังภาพ<br>หรือส่งต่อให้แอพอื่น', editScreen()),
+  s5: () => shot('เชื่อมต่อกับแอพของคุณ', 'เรียกสแกนหรือถ่ายรูปผ่าน <span class="hl">Android Intent</span><br>แล้วรับผลกลับทันที',
+    scanScreen({ title: 'วางจุดแดงให้ตรง Barcode', desc: 'สแกน Serial ของเครื่อง' }),
+    `<div class="float-card" style="left:56px;top:1290px;width:470px">
+       <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+         <div style="width:54px;height:54px;border-radius:16px;background:var(--soft);display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:32px;color:var(--primary-dark)">&#xe31b;</span></div>
+         <div><div style="font-size:26px;font-weight:600">ส่งผลกลับแอพของคุณ</div><div style="font-size:20px;color:var(--muted)">RESULT_OK</div></div></div>
+       <div style="font-family:Consolas,monospace;font-size:21px;line-height:1.65;background:#F3F5F7;border-radius:14px;padding:14px 18px;color:#1B2631">
+         SCAN_RESULT <span style="color:#117A8B">8851234567898</span><br>SCAN_RESULT_FORMAT <span style="color:#117A8B">EAN_13</span></div>
+     </div>`),
+};
+
+const key = (location.hash || '#s1').slice(1);
+document.getElementById('root').innerHTML = (ASSETS[key] || ASSETS.s1)();
+document.fonts.ready.then(() => document.body.setAttribute('data-ready', '1'));
+</script>
+</body>
+</html>
