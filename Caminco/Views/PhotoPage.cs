@@ -181,7 +181,8 @@ namespace Caminco.Views
             exposureSlider.IndexRequested += (_, index) => camera?.SetExposureIndex(index);
 
             // แสงวาบตอนกดชัตเตอร์ (โหมดหลายรูปไม่มีหน้าตรวจรูปบอกว่าถ่ายแล้ว)
-            shutterFlash = new BoxView { Color = Colors.White, Opacity = 0, InputTransparent = true };
+            // ซ่อนไว้ (IsVisible = false) เมื่อไม่ได้ใช้: view ที่วางทับ PreviewView (SurfaceView) ตลอดเวลาทำให้ภาพกล้องไม่แสดง (จอดำ)
+            shutterFlash = new BoxView { Color = Colors.White, Opacity = 0, IsVisible = false, InputTransparent = true };
 
             // ===== ตรวจ/แก้ไขรูปก่อนใช้ =====
             reviewImage = new Image { Aspect = Aspect.AspectFit };
@@ -629,11 +630,24 @@ namespace Caminco.Views
             }
         }
 
-        private void FlashShutter()
+        private async void FlashShutter()
         {
-            shutterFlash.CancelAnimations();
-            shutterFlash.Opacity = 0.6;
-            _ = shutterFlash.FadeToAsync(0, 200);
+            // async void: ห้ามโยน exception ออกไป
+            try
+            {
+                shutterFlash.CancelAnimations();
+                shutterFlash.Opacity = 0.6;
+                shutterFlash.IsVisible = true;
+                await shutterFlash.FadeToAsync(0, 200);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"shutter flash failed: {ex}");
+            }
+            finally
+            {
+                shutterFlash.IsVisible = false;
+            }
         }
 
         /// <summary>สร้างภาพตัวอย่างตามการหมุนปัจจุบัน (จากต้นฉบับเสมอ)</summary>
