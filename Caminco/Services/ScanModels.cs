@@ -41,6 +41,9 @@ namespace Caminco.Services
     public sealed record PhotoResult(string FilePath, int Width, int Height)
     {
         public DateTime TakenAt { get; init; } = DateTime.Now;
+
+        /// <summary>ฟิลเตอร์ที่ใส่ในรูปนี้แล้ว</summary>
+        public PhotoFilter Filter { get; init; }
     }
 
     /// <summary>ตัวเลือกของการถ่ายรูป 1 ครั้ง (จากหน้าแรกของแอพ หรือจาก Intent ของแอพอื่น)</summary>
@@ -48,6 +51,21 @@ namespace Caminco.Services
     {
         /// <summary>ด้านยาวสุดของรูปมีค่าเริ่มต้น 4000px ใช้ได้กับงานเอกสาร/หลักฐาน และไม่ใช้ RAM มากเกินไป</summary>
         public const int DefaultMaxSize = 4000;
+
+        /// <summary>จำนวนรูปสูงสุดต่อครั้งในโหมดหลายรูป (ค่าเริ่มต้น)</summary>
+        public const int DefaultMaxPhotos = 20;
+
+        /// <summary>เพดานของ MAX_PHOTOS ที่แอพอื่นขอได้</summary>
+        public const int MaxPhotosLimit = 100;
+
+        /// <summary>ถ่ายได้สูงสุดกี่รูปต่อครั้ง — 1 = รูปเดียว (ค่าเริ่มต้น)</summary>
+        public int MaxPhotos { get; init; } = 1;
+
+        /// <summary>
+        /// ให้ผู้ใช้สลับ "รูปเดียว / หลายรูป" เองบนหน้ากล้อง (เปิดจากหน้าแรกของแอพ)
+        /// false และ <see cref="MaxPhotos"/> > 1 = โหมดหลายรูปเสมอ (แอพอื่นขอ MULTIPLE)
+        /// </summary>
+        public bool AllowModeSwitch { get; init; }
 
         /// <summary>ข้อความบนหน้าถ่ายรูป</summary>
         public string? Prompt { get; init; }
@@ -66,5 +84,11 @@ namespace Caminco.Services
 
         /// <summary>เก็บรูปไว้ในประวัติของแอพนี้ — false = เก็บชั่วคราวใน cache</summary>
         public bool SaveHistory { get; init; } = true;
+
+        /// <summary>
+        /// ฟิลเตอร์ที่แอพที่เรียกขอ — null = ไม่ได้ขอ (ใช้ฟิลเตอร์ล่าสุดของผู้ใช้ในหน้าแก้ไข)
+        /// เปิดหน้าแก้ไขอยู่: เลือกฟิลเตอร์นี้ไว้ก่อน ผู้ใช้เปลี่ยนได้ / ไม่มีหน้าแก้ไข: ใส่ฟิลเตอร์นี้ให้เลย
+        /// </summary>
+        public PhotoFilter? Filter { get; init; }
     }
 }

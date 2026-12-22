@@ -137,29 +137,47 @@ namespace Caminco.Views
             isScanning = true;
             try
             {
-                var tcs = new TaskCompletionSource<PhotoResult?>();
+                var tcs = new TaskCompletionSource<IReadOnlyList<PhotoResult>?>();
                 // เลือกความละเอียดเองในตั้งค่า = เก็บภาพตามที่กล้องถ่ายได้ ไม่ย่อ (หมุนด้วย EXIF ไม่ต้องถอดภาพใหญ่)
-                var page = new PhotoPage(new PhotoRequest { MaxSize = AppSettings.PhotoSize != null ? 0 : PhotoRequest.DefaultMaxSize });
+                var page = new PhotoPage(new PhotoRequest
+                {
+                    MaxSize = AppSettings.PhotoSize != null ? 0 : PhotoRequest.DefaultMaxSize,
+                    MaxPhotos = PhotoRequest.DefaultMaxPhotos,
+                    AllowModeSwitch = true,
+                });
                 page.Completed += (_, result) => tcs.TrySetResult(result);
 
                 await Host.Navigation.PushModalAsync(page, animated: true);
-                var photo = await tcs.Task;
+                var photos = await tcs.Task;
                 await Host.Navigation.PopModalAsync(animated: true);
 
-                if (photo != null)
+                if (photos is { Count: > 0 })
                 {
-                    ScanHistory.AddPhoto(photo); // Changed -> Reload
+                    // ตามลำดับที่ถ่าย — รูปล่าสุดอยู่บนสุดของประวัติ
+                    foreach (var photo in photos)
+                        ScanHistory.AddPhoto(photo); // Changed -> Reload
                     LastResult = History.FirstOrDefault();
 
-                    switch (await PhotoStore.AutoSaveToGalleryAsync(photo.FilePath))
+                    var saved = 0;
+                    var failed = 0;
+                    foreach (var photo in photos)
                     {
-                        case true:
-                            Toast.Show("บันทึกลงคลังภาพแล้ว (Pictures/Caminco)");
-                            break;
-                        case false:
-                            Toast.Show("บันทึกลงคลังภาพไม่สำเร็จ — กด \"บันทึกลงคลังภาพ\" เพื่อลองอีกครั้ง");
-                            break;
+                        switch (await PhotoStore.AutoSaveToGalleryAsync(photo.FilePath))
+                        {
+                            case true:
+                                saved++;
+                                break;
+                            case false:
+                                failed++;
+                                break;
+                        }
                     }
+                    if (failed > 0)
+                        Toast.Show(photos.Count == 1
+                            ? "บันทึกลงคลังภาพไม่สำเร็จ — กด \"บันทึกลงคลังภาพ\" เพื่อลองอีกครั้ง"
+                            : $"บันทึกลงคลังภาพไม่สำเร็จ {failed} รูป — กด \"บันทึกลงคลังภาพ\" ที่รูปนั้นเพื่อลองอีกครั้ง");
+                    else if (saved > 0)
+                        Toast.Show(saved == 1 ? "บันทึกลงคลังภาพแล้ว (Pictures/Caminco)" : $"บันทึก {saved} รูปลงคลังภาพแล้ว (Pictures/Caminco)");
                 }
             }
             catch (Exception ex)

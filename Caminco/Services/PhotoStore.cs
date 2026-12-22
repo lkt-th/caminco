@@ -16,6 +16,14 @@ namespace Caminco.Services
         /// <summary>ด้านยาวของภาพตัวอย่างในหน้าตรวจ/แก้ไขรูป</summary>
         private const int EditPreviewSize = 1600;
 
+        /// <summary>ด้านยาวของรูปย่อในโหมดถ่ายหลายรูป</summary>
+        private const int ThumbnailSize = 360;
+
+        /// <summary>
+        /// บันทึกทีละรูป — ถ่ายหลายรูปติดกันเร็ว ๆ จะไม่ถอดภาพ 12MP (~50MB ต่อภาพ ×2 ตอนหมุน) พร้อมกันหลายภาพจน RAM ไม่พอ
+        /// </summary>
+        private static readonly SemaphoreSlim SaveGate = new(1, 1);
+
         /// <summary>หมุนให้ตั้งตรง ย่อขนาด แล้วเขียนเป็นไฟล์ JPEG (ทำงานบน thread แยก)</summary>
         public static Task<PhotoResult> SaveAsync(CapturedPhoto photo, PhotoRequest request) => StartSave(photo, request).Save;
 
@@ -36,14 +44,31 @@ namespace Caminco.Services
             var save = Task.Run(async () =>
             {
                 if (startAfter != null)
-                    await startAfter.ConfigureAwait(false);
+                {
+                    try
+                    {
+                        await startAfter.ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // งานที่รออยู่ล้มเหลว (เช่นทำภาพตัวอย่างไม่ได้) ก็ยังต้องบันทึกรูป
+                    }
+                }
+                await SaveGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
 #if ANDROID
-                var (width, height) = Platforms.Android.PhotoProcessor.Process(photo.Jpeg, photo.RotationDegrees, maxSize, quality, path);
-                return new PhotoResult(path, width, height);
+                    var (width, height) = Platforms.Android.PhotoProcessor.Process(photo.Jpeg, photo.RotationDegrees, maxSize, quality, path);
+                    return new PhotoResult(path, width, height);
 #else
-                File.WriteAllBytes(path, photo.Jpeg);
-                return new PhotoResult(path, 0, 0);
+                    File.WriteAllBytes(path, photo.Jpeg);
+                    return new PhotoResult(path, 0, 0);
 #endif
+                }
+                finally
+                {
+                    SaveGate.Release();
+                }
             });
             return (path, save);
         }
@@ -58,6 +83,38 @@ namespace Caminco.Services
             Platforms.Android.PhotoProcessor.SeedPreview(photo.Jpeg, photo.RotationDegrees, path, EditPreviewSize);
 #endif
         });
+
+        /// <summary>รูปย่อตั้งตรง (ไม่มีฟิลเตอร์) จาก JPEG ในหน่วยความจำ สำหรับโหมดถ่ายหลายรูป — คืน path ไฟล์ชั่วคราว</summary>
+        public static Task<string> CreateThumbnailAsync(CapturedPhoto photo)
+        {
+            Directory.CreateDirectory(TempDirectory);
+            var path = Path.Combine(TempDirectory, $"thumb_{Guid.NewGuid():N}.jpg");
+            return Task.Run(() =>
+            {
+#if ANDROID
+                Platforms.Android.PhotoProcessor.Process(photo.Jpeg, photo.RotationDegrees, ThumbnailSize, 80, path);
+#else
+                File.WriteAllBytes(path, photo.Jpeg);
+#endif
+                return path;
+            });
+        }
+
+        /// <summary>รูปย่อตามการแก้ไข (หมุน/ครอบตัด/ฟิลเตอร์) จากรูปย่อตั้งตรง <paramref name="basePath"/> — คืน path ไฟล์ชั่วคราวใหม่</summary>
+        public static Task<string> RenderThumbnailAsync(string basePath, int rotation, Microsoft.Maui.Graphics.RectF? crop, PhotoFilter filter)
+        {
+            var path = Path.Combine(TempDirectory, $"thumb_{Guid.NewGuid():N}.jpg");
+            return Task.Run(() =>
+            {
+#if ANDROID
+                var androidCrop = crop is { } c ? new Android.Graphics.RectF(c.Left, c.Top, c.Right, c.Bottom) : null;
+                Platforms.Android.PhotoProcessor.Edit(basePath, rotation, androidCrop, 80, path, filter);
+#else
+                File.Copy(basePath, path, true);
+#endif
+                return path;
+            });
+        }
 
         /// <summary>มีภาพตัวอย่างของ <paramref name="path"/> ในหน่วยความจำแล้ว (สร้างภาพตัวอย่างได้โดยไม่ต้องอ่านไฟล์)</summary>
         public static bool HasEditPreview(string path)
@@ -116,7 +173,7 @@ namespace Caminco.Services
                 var (w, h) = (source.Width, source.Height);
 #endif
                 Delete(source.FilePath);
-                return source with { FilePath = path, Width = w, Height = h };
+                return source with { FilePath = path, Width = w, Height = h, Filter = filter };
             });
         }
 

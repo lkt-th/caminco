@@ -31,5 +31,24 @@ namespace Caminco.Services
             PhotoFilter.BlackWhite => "ขาว-ดำ",
             _ => "ต้นฉบับ",
         };
+
+        /// <summary>ค่าใน Intent extra FILTER / PHOTO_FILTER</summary>
+        public static string ToExtraValue(this PhotoFilter filter) => filter switch
+        {
+            PhotoFilter.Document => "DOCUMENT",
+            PhotoFilter.Grayscale => "GRAYSCALE",
+            PhotoFilter.BlackWhite => "BLACK_WHITE",
+            _ => "NONE",
+        };
+
+        /// <summary>อ่านค่าจาก Intent extra FILTER (ไม่สนตัวพิมพ์เล็ก/ใหญ่) — null = ไม่ได้ส่งมาหรือไม่รู้จัก</summary>
+        public static PhotoFilter? ParseExtraValue(string? value) => value?.Trim().ToUpperInvariant() switch
+        {
+            "NONE" => PhotoFilter.None,
+            "DOCUMENT" => PhotoFilter.Document,
+            "GRAYSCALE" => PhotoFilter.Grayscale,
+            "BLACK_WHITE" => PhotoFilter.BlackWhite,
+            _ => null,
+        };
     }
 }

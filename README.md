@@ -2,7 +2,7 @@
 
 A .NET MAUI (Android) barcode/QR scanner app, built from the scanner in the **SDA – Sylar X Dragon** app
 (`SdBarcodeScanner`, `CameraStallWatchdog`, BarcodeScanning.Native.Maui / ML Kit).
-It can also **take photos** with CameraX, using the same camera code as SDA's QC photos (`SdDocumentCamera`).
+It can also **take photos** with CameraX, using the same camera code as SDA's QC photos (`SdDocumentCamera`), one at a time or several in a row ("หลายรูป" on the camera screen; the app remembers the choice).
 **Other apps can call both scanning and photo capture through an Android Intent and get the result back.**
 
 - Package: `th.co.inisis.caminco` (change `ApplicationId` in `Caminco.csproj`)
@@ -122,6 +122,9 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `REVIEW` | bool | Show the photo for review before sending (retake allowed) (default `true`) |
 | `TORCH_ON` | bool | Turn the flash on at start |
 | `SAVE_HISTORY` | bool | Keep the photo in this app's history (default `true`; `false` = temporary file, deleted after 1 day) |
+| `FILTER` | string | Document filter: `NONE`, `DOCUMENT`, `GRAYSCALE` or `BLACK_WHITE` (case-insensitive; unknown values are ignored). When "edit after capture" is on, this filter is preselected and the user can change it; otherwise (or with `REVIEW = false`) it is applied as is. Omitted = the user's last filter in the editor, none when the editor is off |
+| `MULTIPLE` | bool | Take several photos in a row and return them together (`Intent.EXTRA_ALLOW_MULTIPLE` also works). The user shoots without a review after each photo, then taps "เสร็จ" to review the set: delete or edit single photos, pick one filter for all. Ignored when `output` is given (a single Uri can hold only one photo) |
+| `MAX_PHOTOS` | int | Most photos per set with `MULTIPLE` (default `20`, at most `100`). When reached, the review opens by itself |
 
 **Result**: `RESULT_OK`
 
@@ -131,7 +134,14 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `PHOTO_URI` | string, same as `data` |
 | `PHOTO_WIDTH`, `PHOTO_HEIGHT` | int, size of the upright image |
 | `PHOTO_MIME_TYPE` | `image/jpeg` |
+| `PHOTO_FILTER` | string, the filter actually applied (`NONE`, `DOCUMENT`, `GRAYSCALE`, `BLACK_WHITE`); may differ from `FILTER` if the user changed it |
 | extra `data` (Bitmap) | Thumbnail, only for `IMAGE_CAPTURE` without `output` (the standard Android contract) |
+| `PHOTO_COUNT` | int, number of photos (always set; `1` without `MULTIPLE`) |
+| `PHOTO_URIS` | string[], every photo in shooting order; `ClipData` holds the same Uris with the same read grant |
+| `PHOTO_WIDTHS`, `PHOTO_HEIGHTS` | int[], per photo |
+| `PHOTO_FILTERS` | string[], per photo (a single photo's filter can differ from the set's) |
+
+The single-photo fields (`data`, `PHOTO_URI`, `PHOTO_WIDTH`, …) describe the first photo, so callers that don't know about `MULTIPLE` keep working.
 
 If the user closes the screen, denies camera permission, or saving fails, you get `RESULT_CANCELED`.
 
@@ -148,9 +158,25 @@ private val photoLauncher = registerForActivityResult(ActivityResultContracts.St
 photoLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
     putExtra("PROMPT_MESSAGE", "ถ่ายรูปหน้าร้าน")
     putExtra("MAX_SIZE", 1920)
+    putExtra("FILTER", "DOCUMENT")
 })
 
-// 2) Standard TakePicture: the caller prepares the Uri itself
+// 2) Several photos at once
+private val batchLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    if (r.resultCode == Activity.RESULT_OK) {
+        val clip = r.data?.clipData ?: return@registerForActivityResult
+        for (i in 0 until clip.itemCount) {
+            contentResolver.openInputStream(clip.getItemAt(i).uri)?.use { /* read the JPEG */ }
+        }
+    }
+}
+batchLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
+    putExtra("MULTIPLE", true)
+    putExtra("MAX_PHOTOS", 10)
+    putExtra("FILTER", "DOCUMENT")
+})
+
+// 3) Standard TakePicture: the caller prepares the Uri itself
 private val takePicture = registerForActivityResult(object : ActivityResultContracts.TakePicture() {
     override fun createIntent(context: Context, input: Uri) =
         super.createIntent(context, input).setPackage("th.co.inisis.caminco")
@@ -168,13 +194,15 @@ Apps targeting Android 11+ must add this to their `<queries>`:
 
 ```sh
 adb shell am start -a th.co.inisis.caminco.CAPTURE --es PROMPT_MESSAGE "test" --ei MAX_SIZE 1920
+adb shell am start -a th.co.inisis.caminco.CAPTURE --es FILTER BLACK_WHITE --ez REVIEW false
+adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_PHOTOS 5
 ```
 
 ## Settings (menu ⋮ → ตั้งค่า)
 
 | Setting | Effect |
 |---|---|
-| แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right and drag a crop frame. Edits are applied once, from the original file, when the user taps "ใช้รูปนี้". Applies to Intent callers too, unless they send `REVIEW = false` |
+| แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right, drag a crop frame, and pick a document filter (original, document, grayscale, black & white; the last choice is remembered). Edits are applied once, from the original file, when the user taps "ใช้รูปนี้". Applies to Intent callers too, unless they send `REVIEW = false` |
 | บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
 | ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default, ~12MP limit on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
 

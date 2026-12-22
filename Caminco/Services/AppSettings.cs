@@ -9,6 +9,14 @@
         private const string ShowZoomControlKey = "show_zoom_control";
         private const string ShowExposureControlKey = "show_exposure_control";
         private const string PhotoFilterKey = "photo_filter";
+        private const string BatchCaptureKey = "batch_capture";
+
+        /// <summary>โหมดถ่ายหลายรูปต่อเนื่องที่เลือกล่าสุดบนหน้ากล้อง (เปิดจากหน้าแรกของแอพ)</summary>
+        public static bool BatchCapture
+        {
+            get => Preferences.Default.Get(BatchCaptureKey, false);
+            set => Preferences.Default.Set(BatchCaptureKey, value);
+        }
 
         /// <summary>ฟิลเตอร์ที่เลือกล่าสุดในหน้าแก้ไขรูป — ใช้เป็นค่าเริ่มต้นของรูปถัดไป (ถ่ายเอกสารหลายแผ่นต่อกัน)</summary>
         public static PhotoFilter LastPhotoFilter

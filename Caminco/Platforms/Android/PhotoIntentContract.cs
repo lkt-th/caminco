@@ -21,12 +21,24 @@ namespace Caminco.Platforms.Android
     ///   REVIEW              bool    แสดงรูปให้ตรวจก่อนส่ง (ถ่ายใหม่ได้) ค่าเริ่มต้น true
     ///   TORCH_ON            bool    เปิดไฟฉายตั้งแต่เริ่ม
     ///   SAVE_HISTORY        bool    เก็บรูปในประวัติของแอพนี้ ค่าเริ่มต้น true
+    ///   FILTER              string  ฟิลเตอร์เอกสาร: NONE / DOCUMENT / GRAYSCALE / BLACK_WHITE (ไม่ส่ง = ฟิลเตอร์ล่าสุดของผู้ใช้ในหน้าแก้ไข)
+    ///                               เปิด "แก้ไขรูปหลังถ่าย": เลือกไว้ก่อน ผู้ใช้เปลี่ยนได้ / ไม่ได้เปิดหรือ REVIEW = false: ใส่ให้เลย
+    ///   MULTIPLE            bool    ถ่ายหลายรูปต่อเนื่อง แล้วส่งกลับทีเดียว (รับ android.intent.extra.ALLOW_MULTIPLE ด้วย)
+    ///                               ใช้ไม่ได้กับ output (Uri เดียว) — ส่ง output มาด้วยจะได้รูปเดียว
+    ///   MAX_PHOTOS          int     จำนวนรูปสูงสุดเมื่อ MULTIPLE (ค่าเริ่มต้น 20, ไม่เกิน 100)
     ///
     /// ผลลัพธ์: RESULT_OK
     ///   data (Intent.getData)  content:// Uri ของรูป (อ่านได้ด้วยสิทธิ์ชั่วคราวที่แนบมา) — หรือ Uri ของ output ถ้าส่งมา
     ///   PHOTO_URI           string  Uri เดียวกับ data
     ///   PHOTO_WIDTH / PHOTO_HEIGHT  int
     ///   PHOTO_MIME_TYPE     string  image/jpeg
+    ///   PHOTO_FILTER        string  ฟิลเตอร์ที่ใส่ในรูปจริง (ผู้ใช้อาจเปลี่ยนจากที่ขอ) NONE / DOCUMENT / GRAYSCALE / BLACK_WHITE
+    ///   (ค่าข้างบนเป็นของรูปแรก — ทุกรูปตามลำดับที่ถ่าย ทั้งโหมดรูปเดียวและหลายรูป:)
+    ///   ClipData            Uri ทุกรูป (สิทธิ์อ่านชั่วคราวเหมือน data)
+    ///   PHOTO_COUNT         int
+    ///   PHOTO_URIS          string[]
+    ///   PHOTO_WIDTHS / PHOTO_HEIGHTS  int[]
+    ///   PHOTO_FILTERS       string[]
     ///   data (extra)        Bitmap  รูปย่อ — เฉพาะ IMAGE_CAPTURE ที่ไม่ได้ส่ง output (ตามมาตรฐาน Android)
     /// หรือ RESULT_CANCELED เมื่อผู้ใช้ปิด / ไม่ให้สิทธิ์กล้อง / บันทึกไม่สำเร็จ
     /// </summary>
@@ -41,23 +53,45 @@ namespace Caminco.Platforms.Android
         public const string ExtraReview = "REVIEW";
         public const string ExtraTorchOn = "TORCH_ON";
         public const string ExtraSaveHistory = "SAVE_HISTORY";
+        public const string ExtraFilter = "FILTER";
+        public const string ExtraMultiple = "MULTIPLE";
+        public const string ExtraMaxPhotos = "MAX_PHOTOS";
 
         public const string ExtraPhotoUri = "PHOTO_URI";
         public const string ExtraPhotoWidth = "PHOTO_WIDTH";
         public const string ExtraPhotoHeight = "PHOTO_HEIGHT";
         public const string ExtraPhotoMimeType = "PHOTO_MIME_TYPE";
+        public const string ExtraPhotoFilter = "PHOTO_FILTER";
+        public const string ExtraPhotoCount = "PHOTO_COUNT";
+        public const string ExtraPhotoUris = "PHOTO_URIS";
+        public const string ExtraPhotoWidths = "PHOTO_WIDTHS";
+        public const string ExtraPhotoHeights = "PHOTO_HEIGHTS";
+        public const string ExtraPhotoFilters = "PHOTO_FILTERS";
 
         /// <summary>authority ของ FileProvider ที่ประกาศใน AndroidManifest.xml (${applicationId}.photos)</summary>
         public static string Authority(Context context) => $"{context.PackageName}.photos";
 
-        public static PhotoRequest ParseRequest(Intent? intent) => new()
+        public static PhotoRequest ParseRequest(Intent? intent)
         {
+            // output เป็น Uri เดียว — ส่งหลายรูปกลับทางนั้นไม่ได้
+            var multiple = intent != null
+                && (intent.GetBooleanExtra(ExtraMultiple, false) || intent.GetBooleanExtra(Intent.ExtraAllowMultiple, false))
+                && GetOutputUri(intent) == null;
+            return ParseRequest(intent, multiple
+                ? Math.Clamp(intent!.GetIntExtra(ExtraMaxPhotos, PhotoRequest.DefaultMaxPhotos), 1, PhotoRequest.MaxPhotosLimit)
+                : 1);
+        }
+
+        private static PhotoRequest ParseRequest(Intent? intent, int maxPhotos) => new()
+        {
+            MaxPhotos = maxPhotos,
             Prompt = intent?.GetStringExtra(ExtraPromptMessage),
             MaxSize = intent?.GetIntExtra(ExtraMaxSize, PhotoRequest.DefaultMaxSize) ?? PhotoRequest.DefaultMaxSize,
             Quality = intent?.GetIntExtra(ExtraJpegQuality, 90) ?? 90,
             Review = intent?.GetBooleanExtra(ExtraReview, true) ?? true,
             TorchOn = intent?.GetBooleanExtra(ExtraTorchOn, false) ?? false,
             SaveHistory = intent?.GetBooleanExtra(ExtraSaveHistory, true) ?? true,
+            Filter = PhotoFilters.ParseExtraValue(intent?.GetStringExtra(ExtraFilter)),
         };
 
         /// <summary>Uri ปลายทางที่แอพที่เรียกเตรียมไว้ (MediaStore.EXTRA_OUTPUT) — null = ไม่ได้ส่งมา</summary>
