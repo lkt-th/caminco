@@ -30,6 +30,9 @@ dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (sign
   | ขาว-ดำ (`BLACK_WHITE`) | Scanner/photocopy look with smooth text edges |
 
   The filter estimates the paper color from a ~96 px copy of the photo and divides it out, so it is meant for documents; on ordinary photos dark areas get grainy. It runs on all CPU cores (about 0.2 s for a 12 MP photo, measured on a Galaxy A23 debug build). Edits are applied once, from the original file, when the user finishes.
+- **Zoom:** in the review/editor, pinch or double-tap (2.5x at the tapped point, double-tap again to go back), up to 5x; drag with one finger to pan. The crop frame follows the zoomed image, so it can be placed precisely. Zoom stays when the filter changes and resets on rotate / เริ่มใหม่. Works with the editor off too (zoom only, no crop frame).
+- **Full-screen viewer:** on the main page, tap the latest photo (expand icon in the corner) to open it full screen with the same zoom, plus ปิด / แชร์. Back first resets the zoom, then closes. To view an older photo, tap it in the history first.
+- **Memory on large sensors:** `อัตโนมัติ` resolution captures at most ~50 MP (~12 MP on low-RAM devices), so 100–200 MP sensors do not capture the full sensor. Every decode checks a budget (half of the RAM available now, at most a quarter of total RAM) and decodes smaller instead of running out of memory; if it still fails, the user sees "หน่วยความจำไม่พอ…" instead of a crash. The editor decodes only the cropped region (`BitmapRegionDecoder`), edits share the one-at-a-time save queue, and multiple mode keeps at most 2 unsaved photos in memory (the shutter waits briefly if the user shoots faster than photos save).
 
 ## Using it from another app (Android Intent)
 
@@ -221,7 +224,7 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NO
 |---|---|
 | แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right, drag a crop frame, and pick a document filter (original, document, grayscale, black & white; the last choice is remembered). In multiple mode the set's review gets the filter bar, and each photo opens in the same editor. Edits are applied once, from the original file, when the user taps "ใช้รูปนี้" / "ใช้ n รูป". Applies to Intent callers too, unless they send `REVIEW = false` |
 | บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้" / "ใช้ n รูป", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
-| ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default, ~12MP limit on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
+| ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default: at most ~50MP, ~12MP on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
 
 ## Project structure
 
@@ -235,12 +238,14 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NO
 | `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG (in the background, one at a time), editor previews (cached base image), thumbnails, document filters (lookup table + `Parallel.For` over locked pixels, needs `AllowUnsafeBlocks`), saves to gallery, writes to an `output` Uri |
 | `Services/PhotoFilter.cs` | Filter list, Thai display names, Intent values (`NONE` / `DOCUMENT` / `GRAYSCALE` / `BLACK_WHITE`) |
 | `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photos through FileProvider (`${applicationId}.photos`), with every Uri in `ClipData` |
-| `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery), history |
+| `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery; tap the photo to view it full screen), history |
+| `Views/PhotoViewerPage.cs` | Full-screen photo viewer with pinch / double-tap zoom and share |
 | `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
 | `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |
 | `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |
-| `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move) |
+| `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move), and pinch / double-tap zoom and pan of the image under it (also used by the viewer with the crop frame off) |
+| `Services/DeviceMemory.cs` | Low-RAM detection, the `อัตโนมัติ` capture limit, and the memory budget for decoding photos |
 | `Services/ScanHistory.cs` | Stores scan and photo history in Preferences (last 100 items; photo files are deleted when they drop out of history) |
 
 `App.CreateWindow` checks which activity created the window: `ScanIntentActivity` → a window containing only `ScanPage`, `PhotoIntentActivity` → a window containing only `PhotoPage`;
