@@ -259,25 +259,52 @@ namespace Caminco.Services
         /// สร้าง PDF จากรูป (หน้าละรูป ตามลำดับ) แล้วลบไฟล์รูป — หน้ากระดาษ A4 ดู <see cref="PdfWriter"/>
         /// <paramref name="saveHistory"/> = เก็บในโฟลเดอร์ประวัติ พร้อมรูปย่อหน้าแรก / false = ไฟล์ชั่วคราวใน cache
         /// </summary>
-        public static Task<PdfResult> CreatePdfAsync(IReadOnlyList<PhotoResult> photos, bool saveHistory) => Task.Run(() =>
+        public static Task<PdfResult> CreatePdfAsync(IReadOnlyList<PhotoResult> photos, bool saveHistory, PdfOptions options) => Task.Run(() =>
         {
+            var quality = options.Quality;
             if (photos.Count == 0)
                 throw new ArgumentException("ไม่มีรูปสำหรับสร้าง PDF", nameof(photos));
             var directory = saveHistory ? HistoryDirectory : TempDirectory;
             Directory.CreateDirectory(directory);
 
             var stamp = DateTime.Now;
-            var name = $"Caminco_{stamp:yyyyMMdd_HHmmss}";
+            var name = SafeFileName(options.FileName) ?? $"Caminco_{stamp:yyyyMMdd_HHmmss}";
             var path = Path.Combine(directory, name + ".pdf");
             for (var n = 2; File.Exists(path); n++)
                 path = Path.Combine(directory, $"{name}_{n}.pdf");
 
+            // ย่อทีละรูป (ไม่ถอดหลายรูปพร้อมกัน) เป็นไฟล์ชั่วคราว — ลบทิ้งหลังเขียน PDF
+            var (maxSize, jpegQuality) = quality.Parameters();
+            var shrunk = new List<string>();
+            try
+            {
+                var pages = new List<PdfWriter.Page>();
+                foreach (var photo in photos)
+                {
 #if ANDROID
-            var pages = photos.Select(p => new PdfWriter.Page(p.FilePath, Platforms.Android.PhotoProcessor.ExifRotation(p.FilePath))).ToList();
+                    if (maxSize > 0)
+                    {
+                        Directory.CreateDirectory(TempDirectory);
+                        var small = Path.Combine(TempDirectory, $"pdf_{Guid.NewGuid():N}.jpg");
+                        if (Platforms.Android.PhotoProcessor.ShrinkForPdf(photo.FilePath, small, maxSize, jpegQuality))
+                        {
+                            shrunk.Add(small);
+                            pages.Add(new PdfWriter.Page(small, 0)); // หมุนให้ตั้งตรงแล้ว
+                            continue;
+                        }
+                    }
+                    pages.Add(new PdfWriter.Page(photo.FilePath, Platforms.Android.PhotoProcessor.ExifRotation(photo.FilePath)));
 #else
-            var pages = photos.Select(p => new PdfWriter.Page(p.FilePath, 0)).ToList();
+                    pages.Add(new PdfWriter.Page(photo.FilePath, 0));
 #endif
-            PdfWriter.Write(pages, path);
+                }
+                PdfWriter.Write(pages, path, options.PageSize);
+            }
+            finally
+            {
+                foreach (var file in shrunk)
+                    Delete(file);
+            }
 
             string? thumb = null;
             if (saveHistory)
@@ -305,6 +332,21 @@ namespace Caminco.Services
                 Delete(photo.FilePath);
             return new PdfResult(path, photos.Count, thumb) { CreatedAt = stamp };
         });
+
+        /// <summary>ชื่อไฟล์ที่ใช้ได้ (ตัดอักขระต้องห้ามและ .pdf ท้ายชื่อ) — ว่าง = null</summary>
+        public static string? SafeFileName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+            var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
+            var clean = new string(name.Trim().Select(c => invalid.Contains(c) || char.IsControl(c) ? '_' : c).ToArray());
+            if (clean.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                clean = clean[..^4];
+            clean = clean.Trim().TrimEnd('.');
+            if (clean.Length > 100)
+                clean = clean[..100];
+            return clean.Length == 0 ? null : clean;
+        }
 
         /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco ของเครื่อง</summary>
         public static Task SaveToDownloadsAsync(string path)

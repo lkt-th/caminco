@@ -31,7 +31,13 @@ dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (sign
 
   The filter estimates the paper color from a ~96 px copy of the photo and divides it out, so it is meant for documents; on ordinary photos dark areas get grainy. It runs on all CPU cores (about 0.2 s for a 12 MP photo, measured on a Galaxy A23 debug build). Edits are applied once, from the original file, when the user finishes.
 - **Zoom:** in the review/editor, pinch or double-tap (2.5x at the tapped point, double-tap again to go back), up to 5x; drag with one finger to pan. The crop frame follows the zoomed image, so it can be placed precisely. Zoom stays when the filter changes and resets on rotate / เริ่มใหม่. Works with the editor off too (zoom only, no crop frame).
-- **PDF from several photos:** in multiple mode, the set's review has a "PDF" button next to "ใช้ n รูป". It applies each photo's edits (rotate/crop/filter), then puts the photos in one PDF in shooting order: one photo per page, A4 portrait or landscape to match the photo, scaled to fit with a ~8 mm margin. The JPEGs are embedded as they are (no re-encoding, no quality loss, file size ≈ the photos' total; 3 × 12 MP photos ≈ 5.5 MB) and the photo files are deleted afterwards, so the history gets one PDF item (first-page thumbnail, เปิด / แชร์ / บันทึก). เปิด opens it in the device's PDF app, บันทึก copies it to `Download/Caminco`. PDFs are not written to the gallery. If creating the PDF fails, the photos are kept in the history instead.
+- **PDF from several photos:** in multiple mode, the set's review has a ⋮ menu (top right) with "Export เป็น PDF". It opens the export page:
+  - preview of the first page and the page count
+  - file name (default `Caminco_yyyyMMdd_HHmmss`; characters not allowed in file names become `_`)
+  - paper size: `A4` or `Letter` (portrait or landscape to match each photo, scaled to fit with a ~8 mm margin), or `พอดีรูป` (each page is the photo's shape, no margin)
+  - file size: ต้นฉบับ / มาตรฐาน / เล็ก (table below)
+
+  Paper and file size are remembered for next time and are the defaults for Intent callers. "สร้าง PDF" applies each photo's edits (rotate/crop/filter), then puts the photos in one PDF in shooting order, one photo per page; ยกเลิก or back returns to the set. With ต้นฉบับ the JPEGs are embedded as they are (no re-encoding, file size ≈ the photos' total). The photo files are deleted afterwards, so the history gets one PDF item (file name and page count, first-page thumbnail, เปิด / แชร์ / บันทึก). เปิด opens it in the device's PDF app, บันทึก copies it to `Download/Caminco`. PDFs are not written to the gallery. If creating the PDF fails, the photos are kept in the history instead.
 - **Full-screen viewer:** on the main page, tap the latest photo (expand icon in the corner) to open it full screen with the same zoom, plus ปิด / แชร์. Back first resets the zoom, then closes. To view an older photo, tap it in the history first.
 - **Memory on large sensors:** `อัตโนมัติ` resolution captures at most ~50 MP (~12 MP on low-RAM devices), so 100–200 MP sensors do not capture the full sensor. Every decode checks a budget (half of the RAM available now, at most a quarter of total RAM) and decodes smaller instead of running out of memory; if it still fails, the user sees "หน่วยความจำไม่พอ…" instead of a crash. The editor decodes only the cropped region (`BitmapRegionDecoder`), edits share the one-at-a-time save queue, and multiple mode keeps at most 2 unsaved photos in memory (the shutter waits briefly if the user shoots faster than photos save).
 
@@ -145,7 +151,9 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `EDIT` | bool | Turn the editor after capture (rotate/crop/filter) on or off for this request, whatever the "แก้ไขรูปหลังถ่าย" setting says. Omitted = the setting. No effect with `REVIEW = false` |
 | `MULTIPLE` | bool | Take several photos in a row and return them together (`Intent.EXTRA_ALLOW_MULTIPLE` also works). The user shoots without a review after each photo, then taps "เสร็จ" to review the set: delete or edit single photos, pick one filter for all. Ignored when `output` is given (a single Uri can hold only one photo) |
 | `MAX_PHOTOS` | int | Most photos per set with `MULTIPLE` (default `20`, at most `100`). When reached, the review opens by itself |
-| `OUTPUT_FORMAT` | string | `JPEG` (default) or `PDF` (case-insensitive): return one PDF file with one photo per page (A4) instead of JPEGs. Works with or without `MULTIPLE`, and `MULTIPLE` also works with `output` here (the PDF is one file) |
+| `PDF_QUALITY` | string | Image size in the PDF with `OUTPUT_FORMAT = PDF`: `ORIGINAL`, `STANDARD` or `SMALL` (see "PDF file size choices" below; case-insensitive). Omitted or unknown = the last choice on the export page (default `STANDARD`) |
+| `PDF_PAGE_SIZE` | string | Paper size with `OUTPUT_FORMAT = PDF`: `A4`, `LETTER` or `FIT` (page = photo shape, no margin; case-insensitive). Omitted or unknown = the last choice on the export page (default `A4`) |
+| `OUTPUT_FORMAT` | string | `JPEG` (default) or `PDF` (case-insensitive): return one PDF file with one photo per page instead of JPEGs. Works with or without `MULTIPLE`, and `MULTIPLE` also works with `output` here (the PDF is one file) |
 
 **Result**: `RESULT_OK`
 
@@ -241,6 +249,7 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --es FILTER BLACK_WHITE --ez 
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_PHOTOS 5
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NONE
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPUT_FORMAT PDF --es FILTER GRAYSCALE
+adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPUT_FORMAT PDF --es PDF_QUALITY SMALL --es PDF_PAGE_SIZE FIT
 ```
 
 ## Settings (menu ⋮ → ตั้งค่า)
@@ -251,6 +260,16 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPU
 | บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้" / "ใช้ n รูป", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
 | ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default: at most ~50MP, ~12MP on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
 
+PDF file size choices (export page and `PDF_QUALITY`), measured with 3 photos at 3000×4000. Photos are shrunk one at a time, upright, and the temporary files are deleted afterwards:
+
+| Choice | Long side | JPEG quality | 3 photos |
+|---|---|---|---|
+| ต้นฉบับ (`ORIGINAL`) | as taken | as taken | ~4.1 MB |
+| มาตรฐาน (`STANDARD`, default) | 2000 px (~170 dpi on A4) | 80 | ~0.6 MB |
+| เล็ก (`SMALL`) | 1400 px (~120 dpi on A4) | 70 | ~0.2 MB |
+
+Photos already smaller than the limit are embedded as they are.
+
 ## Project structure
 
 | File | Purpose |
@@ -259,12 +278,14 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPU
 | `Controls/CameraStallWatchdog.cs` | Detects a stalled camera (from SDA, no longer depends on Shell) |
 | `Views/ScanPage.cs` | Scan screen, used both from the main page and from an Intent |
 | `Controls/SdCamera.cs` + `Platforms/Android/SdCameraHandler.cs` | CameraX camera: preview + full-resolution capture, picks the main lens, zoom/exposure, tap to focus (from SDA's `SdDocumentCamera`). The photo page captures without a new focus pass (continuous AF is already running; forcing AF added ~2 s) |
-| `Views/PhotoPage.cs` | Photo screen: shutter, flash, single/multiple mode, review/editor (rotate, crop, filter), the set's review in multiple mode |
+| `Views/PhotoPage.cs` | Photo screen: shutter, flash, single/multiple mode, review/editor (rotate, crop, filter), the set's review in multiple mode (⋮ menu → Export เป็น PDF) |
 | `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG (in the background, one at a time), editor previews (cached base image), thumbnails, document filters (lookup table + `Parallel.For` over locked pixels, needs `AllowUnsafeBlocks`), saves to gallery, writes to an `output` Uri |
-| `Services/PdfWriter.cs` | Writes the PDF: A4 pages, JPEGs embedded as is (`DCTDecode`), EXIF rotation applied with the page matrix. `PdfDocument` from Android was not used because it stores images losslessly (hundreds of MB for 20 pages) |
+| `Services/PdfQuality.cs` | PDF options: size levels (`ORIGINAL` / `STANDARD` / `SMALL`) and paper sizes (`A4` / `LETTER` / `FIT`) with Thai names and Intent values |
+| `Services/PdfWriter.cs` | Writes the PDF: A4, Letter or photo-shaped pages, JPEGs embedded as is (`DCTDecode`), EXIF rotation applied with the page matrix. `PdfDocument` from Android was not used because it stores images losslessly (hundreds of MB for 20 pages) |
 | `Services/PhotoFilter.cs` | Filter list, Thai display names, Intent values (`NONE` / `DOCUMENT` / `GRAYSCALE` / `BLACK_WHITE`) |
 | `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photos through FileProvider (`${applicationId}.photos`), with every Uri in `ClipData` |
 | `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery; tap the photo to view it full screen), history |
+| `Views/PdfExportPage.cs` | "Export เป็น PDF" page: first-page preview, file name, paper size, file size |
 | `Views/PhotoViewerPage.cs` | Full-screen photo viewer with pinch / double-tap zoom and share |
 | `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
 | `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |

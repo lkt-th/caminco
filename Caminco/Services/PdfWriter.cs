@@ -4,14 +4,18 @@ using System.Text;
 namespace Caminco.Services
 {
     /// <summary>
-    /// เขียน PDF จากไฟล์ JPEG — หน้าละรูป ขนาด A4 (แนวตั้ง/แนวนอนตามรูป) ย่อรูปให้พอดีหน้าพร้อมขอบ
+    /// เขียน PDF จากไฟล์ JPEG — หน้าละรูป ขนาด A4/Letter (แนวตั้ง/แนวนอนตามรูป) ย่อรูปให้พอดีหน้าพร้อมขอบ หรือหน้าเท่ารูป
     /// ฝัง JPEG ลงไปตรง ๆ (DCTDecode) ไม่ถอด/บีบอัดใหม่ — เร็ว ใช้ RAM น้อย ไฟล์ใหญ่ประมาณผลรวมของรูป และไม่เสียคุณภาพ
     /// (PdfDocument ของ Android เก็บรูปแบบไม่บีบอัดแบบ lossy — 20 หน้าได้หลายร้อย MB)
     /// </summary>
     public static class PdfWriter
     {
-        /// <summary>A4 เป็นหน่วย point (1/72 นิ้ว)</summary>
-        private const double A4Short = 595.28, A4Long = 841.89;
+        /// <summary>ขนาดกระดาษเป็นหน่วย point (1/72 นิ้ว): ด้านสั้น, ด้านยาว</summary>
+        private static (double Short, double Long) PaperSize(PdfPageSize size) => size switch
+        {
+            PdfPageSize.Letter => (612, 792),
+            _ => (595.28, 841.89), // A4 — พอดีรูปใช้ด้านยาวของ A4 เป็นด้านยาวของหน้า
+        };
 
         /// <summary>ขอบกระดาษ ~8.5 มม.</summary>
         private const double Margin = 24;
@@ -19,7 +23,7 @@ namespace Caminco.Services
         /// <summary>หน้าหนึ่งของ PDF: ไฟล์ JPEG และองศาที่ต้องหมุนตามเข็มเพื่อให้ตั้งตรง (จาก EXIF)</summary>
         public sealed record Page(string JpegPath, int Rotation);
 
-        public static void Write(IReadOnlyList<Page> pages, string outPath)
+        public static void Write(IReadOnlyList<Page> pages, string outPath, PdfPageSize pageSize = PdfPageSize.A4)
         {
             if (pages.Count == 0)
                 throw new ArgumentException("ไม่มีรูปสำหรับสร้าง PDF", nameof(pages));
@@ -28,7 +32,7 @@ namespace Caminco.Services
             try
             {
                 using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
-                    WriteDocument(file, pages);
+                    WriteDocument(file, pages, pageSize);
                 File.Move(temp, outPath, overwrite: true);
             }
             finally
@@ -38,8 +42,9 @@ namespace Caminco.Services
             }
         }
 
-        private static void WriteDocument(Stream output, IReadOnlyList<Page> pages)
+        private static void WriteDocument(Stream output, IReadOnlyList<Page> pages, PdfPageSize pageSize)
         {
+            var (paperShort, paperLong) = PaperSize(pageSize);
             // วัตถุ: 1 = Catalog, 2 = Pages, แต่ละหน้า 3 วัตถุ (Page, Image, Content)
             var objectCount = 2 + pages.Count * 3;
             var offsets = new long[objectCount + 1];
@@ -65,9 +70,20 @@ namespace Caminco.Services
                 double shownH = turned ? info.Width : info.Height;
 
                 var landscape = shownW > shownH;
-                var pageW = landscape ? A4Long : A4Short;
-                var pageH = landscape ? A4Short : A4Long;
-                var scale = Math.Min((pageW - 2 * Margin) / shownW, (pageH - 2 * Margin) / shownH);
+                double pageW, pageH, margin;
+                if (pageSize == PdfPageSize.FitImage)
+                {
+                    // หน้าเท่าสัดส่วนรูป ไม่มีขอบ — ด้านยาวเท่าด้านยาวของ A4 (พิมพ์ลง A4 ได้พอดีด้านยาว)
+                    var fit = paperLong / Math.Max(shownW, shownH);
+                    (pageW, pageH, margin) = (shownW * fit, shownH * fit, 0);
+                }
+                else
+                {
+                    pageW = landscape ? paperLong : paperShort;
+                    pageH = landscape ? paperShort : paperLong;
+                    margin = Margin;
+                }
+                var scale = Math.Min((pageW - 2 * margin) / shownW, (pageH - 2 * margin) / shownH);
                 var bw = shownW * scale;
                 var bh = shownH * scale;
                 var x = (pageW - bw) / 2;

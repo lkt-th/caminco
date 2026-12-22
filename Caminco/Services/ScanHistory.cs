@@ -173,7 +173,7 @@ namespace Caminco.Services
 
         public static void AddPdf(PdfResult pdf, string? caller = null) => Add(new ScanHistoryItem
         {
-            Value = $"PDF {pdf.PageCount} หน้า",
+            Value = $"{Path.GetFileNameWithoutExtension(pdf.FilePath)} · {pdf.PageCount} หน้า",
             Format = ScanHistoryItem.PdfFormat,
             ScannedAt = pdf.CreatedAt,
             Caller = caller,

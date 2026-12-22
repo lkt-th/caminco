@@ -106,5 +106,11 @@ namespace Caminco.Services
 
         /// <summary>ส่งผลเป็นไฟล์ PDF ไฟล์เดียว (หน้าละรูป) แทนรูป JPEG — แอพอื่นขอด้วย OUTPUT_FORMAT = PDF</summary>
         public bool OutputPdf { get; init; }
+
+        /// <summary>ขนาดรูปใน PDF ที่แอพที่เรียกขอ (PDF_QUALITY) — null = ใช้ค่าในหน้าตั้งค่า</summary>
+        public PdfQuality? PdfQuality { get; init; }
+
+        /// <summary>ขนาดกระดาษ PDF ที่แอพที่เรียกขอ (PDF_PAGE_SIZE) — null = ค่าที่เลือกล่าสุดในหน้า Export</summary>
+        public PdfPageSize? PdfPageSize { get; init; }
     }
 }

@@ -669,6 +669,31 @@ namespace Caminco.Platforms.Android
             }
         }
 
+        /// <summary>
+        /// ย่อรูปสำหรับ PDF: หมุนตาม EXIF ให้ตั้งตรง ย่อให้ด้านยาวไม่เกิน <paramref name="maxSize"/> แล้วบันทึกเป็น JPEG ใหม่
+        /// false = รูปเล็กกว่านั้นอยู่แล้ว (ไม่ได้เขียนไฟล์ — ใช้ไฟล์เดิม)
+        /// </summary>
+        public static bool ShrinkForPdf(string path, string outPath, int maxSize, int quality)
+        {
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeFile(path, bounds);
+            if (Math.Max(bounds.OutWidth, bounds.OutHeight) <= maxSize)
+                return false;
+
+            var bitmap = DecodeTransformed(path, 0, maxSize);
+            try
+            {
+                using var stream = File.Create(outPath);
+                if (!bitmap.Compress(Bitmap.CompressFormat.Jpeg!, quality, stream))
+                    throw new IOException("ย่อรูปสำหรับ PDF ไม่สำเร็จ");
+            }
+            finally
+            {
+                Release([bitmap]);
+            }
+            return true;
+        }
+
         /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco ผ่าน MediaStore — ไม่ต้องขอสิทธิ์บน Android 10+</summary>
         public static async Task SaveToDownloadsAsync(string path)
         {

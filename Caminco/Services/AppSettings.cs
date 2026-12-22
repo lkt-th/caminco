@@ -5,6 +5,8 @@
     {
         private const string EditAfterCaptureKey = "edit_after_capture";
         private const string PhotoSizeKey = "photo_size";
+        private const string PdfQualityKey = "pdf_quality";
+        private const string PdfPageSizeKey = "pdf_page_size";
         private const string AutoSaveToGalleryKey = "auto_save_to_gallery";
         private const string ShowZoomControlKey = "show_zoom_control";
         private const string ShowExposureControlKey = "show_exposure_control";
@@ -59,6 +61,20 @@
         {
             get => Controls.CameraSize.Parse(Preferences.Default.Get(PhotoSizeKey, ""));
             set => Preferences.Default.Set(PhotoSizeKey, value?.ToString() ?? "");
+        }
+
+        /// <summary>ขนาดกระดาษ PDF ที่เลือกล่าสุดในหน้า Export — ค่าเริ่มต้น A4</summary>
+        public static PdfPageSize PdfPageSize
+        {
+            get => PdfPageSizes.ParseExtraValue(Preferences.Default.Get(PdfPageSizeKey, "")) ?? PdfPageSize.A4;
+            set => Preferences.Default.Set(PdfPageSizeKey, value.ToExtraValue());
+        }
+
+        /// <summary>ขนาดรูปในไฟล์ PDF ที่เลือกล่าสุดในหน้า Export — ค่าเริ่มต้น มาตรฐาน (ย่อให้ไฟล์เล็กลง) ใช้กับ Intent ที่ไม่ส่ง PDF_QUALITY ด้วย</summary>
+        public static PdfQuality PdfQuality
+        {
+            get => PdfQualities.ParseExtraValue(Preferences.Default.Get(PdfQualityKey, "")) ?? PdfQuality.Standard;
+            set => Preferences.Default.Set(PdfQualityKey, value.ToExtraValue());
         }
 
         /// <summary>

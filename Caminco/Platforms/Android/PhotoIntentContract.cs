@@ -30,6 +30,10 @@ namespace Caminco.Platforms.Android
     ///   MAX_PHOTOS          int     จำนวนรูปสูงสุดเมื่อ MULTIPLE (ค่าเริ่มต้น 20, ไม่เกิน 100)
     ///   OUTPUT_FORMAT       string  JPEG (ค่าเริ่มต้น) / PDF = รวมทุกรูปเป็น PDF ไฟล์เดียว หน้าละรูป ขนาด A4
     ///                               ใช้กับ MULTIPLE ได้แม้ส่ง output มา (PDF เขียนลง output ไฟล์เดียว)
+    ///   PDF_QUALITY         string  ขนาดรูปใน PDF: ORIGINAL (ไม่ย่อ) / STANDARD (2000px, JPEG 80) / SMALL (1400px, JPEG 70)
+    ///                               ไม่ส่ง = ค่าที่ผู้ใช้เลือกล่าสุดในหน้า Export เป็น PDF (เริ่มต้น STANDARD)
+    ///   PDF_PAGE_SIZE       string  ขนาดกระดาษ PDF: A4 / LETTER (มีขอบ แนวตามรูป) / FIT (หน้าเท่ารูป ไม่มีขอบ)
+    ///                               ไม่ส่ง = ค่าที่ผู้ใช้เลือกล่าสุด (เริ่มต้น A4)
     ///
     /// ผลลัพธ์: RESULT_OK
     ///   data (Intent.getData)  content:// Uri ของรูป (อ่านได้ด้วยสิทธิ์ชั่วคราวที่แนบมา) — หรือ Uri ของ output ถ้าส่งมา
@@ -67,6 +71,8 @@ namespace Caminco.Platforms.Android
         public const string ExtraMultiple = "MULTIPLE";
         public const string ExtraMaxPhotos = "MAX_PHOTOS";
         public const string ExtraOutputFormat = "OUTPUT_FORMAT";
+        public const string ExtraPdfQuality = "PDF_QUALITY";
+        public const string ExtraPdfPageSize = "PDF_PAGE_SIZE";
         public const string ExtraPdfUri = "PDF_URI";
         public const string ExtraPdfPageCount = "PDF_PAGE_COUNT";
 
@@ -108,6 +114,8 @@ namespace Caminco.Platforms.Android
             // ไม่ส่งมา = null (ใช้ค่าในหน้าตั้งค่า) — GetBooleanExtra แยก "ไม่ส่ง" กับ false ไม่ได้ จึงเช็ก HasExtra ก่อน
             Edit = intent?.HasExtra(ExtraEdit) == true ? intent.GetBooleanExtra(ExtraEdit, false) : null,
             OutputPdf = IsPdf(intent),
+            PdfQuality = PdfQualities.ParseExtraValue(intent?.GetStringExtra(ExtraPdfQuality)),
+            PdfPageSize = PdfPageSizes.ParseExtraValue(intent?.GetStringExtra(ExtraPdfPageSize)),
         };
 
         private static bool IsPdf(Intent? intent)

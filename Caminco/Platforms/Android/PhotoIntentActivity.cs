@@ -69,7 +69,8 @@ namespace Caminco.Platforms.Android
         /// <summary>OUTPUT_FORMAT = PDF: รวมทุกรูปเป็น PDF ไฟล์เดียว แล้วส่ง Uri ของ PDF กลับ</summary>
         private async Task<Intent> BuildPdfResultAsync(IReadOnlyList<PhotoResult> photos)
         {
-            var pdf = await PhotoStore.CreatePdfAsync(photos, Request.SaveHistory);
+            var pdf = await PhotoStore.CreatePdfAsync(photos, Request.SaveHistory,
+                new PdfOptions(Request.PdfQuality ?? AppSettings.PdfQuality, Request.PdfPageSize ?? AppSettings.PdfPageSize));
             if (Request.SaveHistory)
                 ScanHistory.AddPdf(pdf, CallingPackage ?? "Intent");
 

@@ -161,9 +161,9 @@ namespace Caminco.Views
                 var photos = await tcs.Task;
                 await Host.Navigation.PopModalAsync(animated: true);
 
-                if (photos is { Count: > 0 } && page.PdfRequested)
+                if (photos is { Count: > 0 } && page.PdfOptions is { } pdfOptions)
                 {
-                    await CreatePdfAsync(photos);
+                    await CreatePdfAsync(photos, pdfOptions);
                 }
                 else if (photos is { Count: > 0 })
                 {
@@ -205,12 +205,12 @@ namespace Caminco.Views
         }
 
         /// <summary>รวมรูปเป็น PDF (รูปถูกลบหลังฝังใน PDF แล้ว) แล้วเก็บในประวัติ</summary>
-        private async Task CreatePdfAsync(IReadOnlyList<PhotoResult> photos)
+        private async Task CreatePdfAsync(IReadOnlyList<PhotoResult> photos, PdfOptions options)
         {
             IsBusy = true;
             try
             {
-                var pdf = await PhotoStore.CreatePdfAsync(photos, saveHistory: true);
+                var pdf = await PhotoStore.CreatePdfAsync(photos, saveHistory: true, options);
                 ScanHistory.AddPdf(pdf); // Changed -> Reload
                 LastResult = History.FirstOrDefault();
                 Toast.Show($"สร้าง PDF {pdf.PageCount} หน้าแล้ว");

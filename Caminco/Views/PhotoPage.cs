@@ -22,10 +22,10 @@ namespace Caminco.Views
         public event EventHandler<IReadOnlyList<PhotoResult>?>? Completed;
 
         /// <summary>
-        /// ผู้ใช้กด "PDF" ในหน้ารวมรูป — รูปที่ส่งใน <see cref="Completed"/> ให้รวมเป็น PDF ไฟล์เดียว (ตามลำดับ)
-        /// อ่านได้ตอน <see cref="Completed"/> (หน้านี้ไม่สร้าง PDF เอง)
+        /// ผู้ใช้เลือก "Export เป็น PDF" ในเมนูของหน้ารวมรูป — รูปที่ส่งใน <see cref="Completed"/> ให้รวมเป็น PDF ไฟล์เดียว (ตามลำดับ)
+        /// ด้วยตัวเลือกนี้ อ่านได้ตอน <see cref="Completed"/> (หน้านี้ไม่สร้าง PDF เอง) — null = ส่งเป็นรูป
         /// </summary>
-        public bool PdfRequested { get; private set; }
+        public PdfOptions? PdfOptions { get; private set; }
 
         private readonly PhotoRequest request;
         private readonly bool editEnabled;
@@ -74,7 +74,7 @@ namespace Caminco.Views
         private readonly Label batchTitle;
         private readonly Button batchMoreButton;
         private readonly Button batchUseButton;
-        private readonly Button batchPdfButton;
+        private readonly Button batchMenuButton;
         private readonly Dictionary<PhotoFilter, Button> batchFilterButtons = [];
 
         public PhotoPage(PhotoRequest request)
@@ -273,12 +273,25 @@ namespace Caminco.Views
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center
             };
+            // เมนู (⋮): Export เป็น PDF — เฉพาะจากหน้าแรกของแอพ (แอพอื่นขอ PDF ด้วย OUTPUT_FORMAT แทน)
+            batchMenuButton = new Button
+            {
+                WidthRequest = 48,
+                HeightRequest = 48,
+                Padding = 0,
+                Background = Colors.Transparent,
+                ImageSource = new FontImageSource { FontFamily = "Material", Glyph = "\ue5d4", Color = Colors.White, Size = 26 }, // more_vert
+                HorizontalOptions = LayoutOptions.End,
+                IsVisible = request.AllowModeSwitch && !request.OutputPdf,
+                Command = new Command(async () => await ShowBatchMenuAsync())
+            };
+            SemanticProperties.SetDescription(batchMenuButton, "เมนู");
             var batchHeader = new Grid
             {
                 Padding = new Thickness(8, 10),
                 Margin = new Thickness(0, 30, 0, 0),
                 BackgroundColor = overlay,
-                Children = { batchTitle, batchMoreButton }
+                Children = { batchTitle, batchMoreButton, batchMenuButton }
             };
 
             batchGrid = new Grid
@@ -303,31 +316,12 @@ namespace Caminco.Views
                 ImageSource = new FontImageSource { FontFamily = "Material", Glyph = GlyphCheck, Color = Colors.White, Size = 22 },
                 Command = new Command(async () => await FinishBatchAsync())
             };
-            // "PDF": รวมทุกรูปเป็น PDF ไฟล์เดียว — เฉพาะจากหน้าแรกของแอพ (แอพอื่นขอ PDF ด้วย OUTPUT_FORMAT แทน)
-            batchPdfButton = new Button
-            {
-                Text = "PDF",
-                FontSize = 15,
-                TextColor = Colors.White,
-                Background = Colors.Transparent,
-                BorderColor = Colors.White,
-                BorderWidth = 1,
-                CornerRadius = 26,
-                HeightRequest = 52,
-                Padding = new Thickness(16, 0),
-                ImageSource = new FontImageSource { FontFamily = "Material", Glyph = "\ue415", Color = Colors.White, Size = 22 },
-                IsVisible = request.AllowModeSwitch && !request.OutputPdf,
-                Command = new Command(async () => await FinishBatchAsync(asPdf: true))
-            };
-            Grid.SetColumn(batchUseButton, 1);
             var batchBar = new Grid
             {
                 Padding = new Thickness(16, 12),
                 Margin = new Thickness(0, 0, 0, 30),
                 BackgroundColor = overlay,
-                ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
-                ColumnSpacing = 12,
-                Children = { batchPdfButton, batchUseButton }
+                Children = { batchUseButton }
             };
             Grid.SetRow(batchBar, 3);
 
@@ -892,7 +886,7 @@ namespace Caminco.Views
             batchTitle.Text = $"{count} รูป";
             batchUseButton.Text = request.OutputPdf ? $"สร้าง PDF {count} หน้า" : $"ใช้ {count} รูป";
             batchUseButton.IsEnabled = count > 0;
-            batchPdfButton.IsEnabled = count > 0;
+            batchMenuButton.IsEnabled = count > 0;
             batchMoreButton.IsEnabled = !BatchFull;
 
             batchGrid.Children.Clear();
@@ -1078,11 +1072,35 @@ namespace Caminco.Views
         /// "ใช้ n รูป": รอให้ทุกรูปบันทึกเสร็จ ใส่การแก้ไขของแต่ละรูป (จากต้นฉบับ) แล้วส่งทั้งชุดตามลำดับที่ถ่าย
         /// ล้มเหลวกลางทาง: รูปที่ทำเสร็จแล้วจำผลไว้ กดใหม่จะไม่ทำซ้ำ
         /// </summary>
-        private async Task FinishBatchAsync(bool asPdf = false)
+        /// <summary>เมนู ⋮ ของหน้ารวมรูป</summary>
+        private async Task ShowBatchMenuAsync()
+        {
+            // async void ผ่าน Command: exception ที่หลุดจะทำให้แอปเด้ง
+            try
+            {
+                if (batch.Count == 0 || busyLayer.IsVisible || completed)
+                    return;
+                const string exportPdf = "Export เป็น PDF";
+                var choice = await DisplayActionSheetAsync(null, "ยกเลิก", null, exportPdf);
+                if (choice != exportPdf)
+                    return;
+
+                var page = new PdfExportPage(ThumbSource(batch[0]), batch.Count);
+                await Navigation.PushModalAsync(page, animated: true);
+                if (await page.Result is { } options)
+                    await FinishBatchAsync(options);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"batch menu failed: {ex}");
+            }
+        }
+
+        private async Task FinishBatchAsync(PdfOptions? pdf = null)
         {
             if (batch.Count == 0 || busyLayer.IsVisible || completed)
                 return;
-            PdfRequested = asPdf;
+            PdfOptions = pdf;
             busyLayer.IsVisible = true;
             try
             {
