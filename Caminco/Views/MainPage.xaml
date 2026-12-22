@@ -85,8 +85,20 @@
                                     <Label Text="{Binding LastResult.Subtitle}" Style="{StaticResource Caption}" />
                                 </VerticalStackLayout>
                             </Grid>
-                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource PhotoBackdrop}">
-                                <Image Source="{Binding LastResult.PhotoPath}" HeightRequest="240" Aspect="AspectFit" />
+                            <!-- แตะรูป = ดูเต็มจอ ซูมได้ -->
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource PhotoBackdrop}"
+                                    SemanticProperties.Description="แตะเพื่อดูรูปเต็มจอและซูม">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ViewPhotoCommand}" CommandParameter="{Binding LastResult.PhotoPath}" />
+                                </Border.GestureRecognizers>
+                                <Grid>
+                                    <Image Source="{Binding LastResult.PhotoPath}" HeightRequest="240" Aspect="AspectFit" />
+                                    <!-- ป้ายบอกว่าแตะเพื่อขยายได้ -->
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="#80000000"
+                                            Padding="6" Margin="8" HorizontalOptions="End" VerticalOptions="End" InputTransparent="True">
+                                        <Label FontFamily="Material" Text="&#xe5d0;" TextColor="White" FontSize="18" />
+                                    </Border>
+                                </Grid>
                             </Border>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Button Grid.Column="0" Text="แชร์" Style="{StaticResource TonalButton}"

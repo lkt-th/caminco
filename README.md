@@ -138,6 +138,7 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `TORCH_ON` | bool | Turn the flash on at start |
 | `SAVE_HISTORY` | bool | Keep the photo in this app's history (default `true`; `false` = temporary file, deleted after 1 day) |
 | `FILTER` | string | Document filter: `NONE`, `DOCUMENT`, `GRAYSCALE` or `BLACK_WHITE` (case-insensitive; unknown values are ignored). When "edit after capture" is on, this filter is preselected and the user can change it; otherwise (or with `REVIEW = false`) it is applied as is. Omitted = the user's last filter in the editor, none when the editor is off |
+| `EDIT` | bool | Turn the editor after capture (rotate/crop/filter) on or off for this request, whatever the "แก้ไขรูปหลังถ่าย" setting says. Omitted = the setting. No effect with `REVIEW = false` |
 | `MULTIPLE` | bool | Take several photos in a row and return them together (`Intent.EXTRA_ALLOW_MULTIPLE` also works). The user shoots without a review after each photo, then taps "เสร็จ" to review the set: delete or edit single photos, pick one filter for all. Ignored when `output` is given (a single Uri can hold only one photo) |
 | `MAX_PHOTOS` | int | Most photos per set with `MULTIPLE` (default `20`, at most `100`). When reached, the review opens by itself |
 
@@ -211,6 +212,7 @@ Apps targeting Android 11+ must add this to their `<queries>`:
 adb shell am start -a th.co.inisis.caminco.CAPTURE --es PROMPT_MESSAGE "test" --ei MAX_SIZE 1920
 adb shell am start -a th.co.inisis.caminco.CAPTURE --es FILTER BLACK_WHITE --ez REVIEW false
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_PHOTOS 5
+adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NONE
 ```
 
 ## Settings (menu ⋮ → ตั้งค่า)

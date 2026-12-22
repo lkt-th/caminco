@@ -73,7 +73,7 @@ namespace Caminco.Views
         public PhotoPage(PhotoRequest request)
         {
             this.request = request;
-            editEnabled = AppSettings.EditAfterCapture;
+            editEnabled = request.Edit ?? AppSettings.EditAfterCapture;
             editFilter = InitialFilter();
             batchFilter = InitialFilter();
             batchMode = request.MaxPhotos > 1 && (!request.AllowModeSwitch || AppSettings.BatchCapture);
@@ -186,10 +186,13 @@ namespace Caminco.Views
 
             // ===== ตรวจ/แก้ไขรูปก่อนใช้ =====
             reviewImage = new Image { Aspect = Aspect.AspectFit };
-            cropOverlay = new CropOverlay { IsVisible = editEnabled };
+            // overlay อยู่ทุกโหมด: ซูมดูรูปได้เสมอ, กรอบครอบตัดเฉพาะเมื่อเปิดหน้าแก้ไข
+            cropOverlay = new CropOverlay { CropEnabled = editEnabled, ZoomTarget = reviewImage };
             var imageArea = new Grid
             {
-                Padding = new Thickness(16),
+                // Margin ไม่ใช่ Padding: ตัดขอบรูปที่ซูมตรงกับขอบกรอบครอบตัด
+                Margin = new Thickness(16),
+                IsClippedToBounds = true, // รูปที่ซูมไม่ล้นทับแถบปุ่ม
                 Children = { reviewImage, cropOverlay }
             };
             Grid.SetRow(imageArea, 1);
@@ -571,6 +574,7 @@ namespace Caminco.Views
                 if (batchMode)
                 {
                     await AddToBatchAsync(photo);
+                    await WaitForPendingSavesAsync();
                     if (BatchFull)
                     {
                         Toast.Show($"ถ่ายครบ {request.MaxPhotos} รูปแล้ว");
@@ -800,6 +804,24 @@ namespace Caminco.Views
             if (batchFilter != PhotoFilter.None)
                 await RenderThumbAsync(item);
             RefreshBatch();
+        }
+
+        /// <summary>รูปที่ยังบันทึกไม่เสร็จได้ไม่เกินเท่านี้ — แต่ละรูปถือ JPEG จากกล้องไว้ในหน่วยความจำจนบันทึกเสร็จ</summary>
+        private const int MaxPendingSaves = 2;
+
+        /// <summary>
+        /// ถ่ายเร็วกว่าที่บันทึกทัน (เช่นกล้องเซ็นเซอร์ใหญ่ หรือเครื่องช้า) — รอให้คิวสั้นลงก่อนเปิดชัตเตอร์อีกครั้ง
+        /// ไม่อย่างนั้น JPEG หลายสิบ MB ต่อรูปจะค้างในหน่วยความจำจนแอพเด้ง
+        /// </summary>
+        private async Task WaitForPendingSavesAsync()
+        {
+            while (true)
+            {
+                var pendingSaves = batch.Select(i => i.Photo.Save).Where(t => !t.IsCompleted).ToList();
+                if (pendingSaves.Count <= MaxPendingSaves)
+                    return;
+                await Task.WhenAny(pendingSaves);
+            }
         }
 
         /// <summary>ฟิลเตอร์ที่ใช้จริงกับรูปในชุด: ที่เลือกเฉพาะรูปนั้น หรือฟิลเตอร์ของทั้งชุด</summary>

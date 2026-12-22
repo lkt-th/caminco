@@ -163,17 +163,26 @@ namespace Caminco.Services
         {
             var directory = Path.GetDirectoryName(source.FilePath)!;
             var path = Path.Combine(directory, $"IMG_{DateTime.Now:yyyyMMdd_HHmmss_fff}_edit.jpg");
-            return Task.Run(() =>
+            return Task.Run(async () =>
             {
+                // ทีละรูป ร่วมกับการบันทึก — ไม่ถอดภาพเต็มหลายภาพพร้อมกัน
+                await SaveGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
 #if ANDROID
-                var androidCrop = crop is { } c ? new Android.Graphics.RectF(c.Left, c.Top, c.Right, c.Bottom) : null;
-                var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path, filter);
+                    var androidCrop = crop is { } c ? new Android.Graphics.RectF(c.Left, c.Top, c.Right, c.Bottom) : null;
+                    var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path, filter);
 #else
-                File.Copy(source.FilePath, path, true);
-                var (w, h) = (source.Width, source.Height);
+                    File.Copy(source.FilePath, path, true);
+                    var (w, h) = (source.Width, source.Height);
 #endif
-                Delete(source.FilePath);
-                return source with { FilePath = path, Width = w, Height = h, Filter = filter };
+                    Delete(source.FilePath);
+                    return source with { FilePath = path, Width = w, Height = h, Filter = filter };
+                }
+                finally
+                {
+                    SaveGate.Release();
+                }
             });
         }
 
@@ -195,6 +204,22 @@ namespace Caminco.Services
             {
                 System.Diagnostics.Debug.WriteLine($"cleanup temp photos failed: {ex}");
             }
+        }
+
+        /// <summary>ขนาดรูปตามที่แสดงจริง (หมุนตาม EXIF แล้ว) — อ่านแค่ส่วนหัวไฟล์ (ไม่กี่ ms) — (0, 0) ถ้าอ่านไม่ได้</summary>
+        public static (int Width, int Height) GetDisplaySize(string path)
+        {
+#if ANDROID
+            try
+            {
+                return Platforms.Android.PhotoProcessor.DisplaySize(path);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"read photo size failed: {ex}");
+            }
+#endif
+            return (0, 0);
         }
 
         public static void Delete(string? path)

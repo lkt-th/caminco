@@ -52,6 +52,7 @@ namespace Caminco.Views
         public ICommand ScanCommand { get; }
         public ICommand TakePhotoCommand { get; }
         public ICommand SharePhotoCommand { get; }
+        public ICommand ViewPhotoCommand { get; }
         public ICommand SaveToGalleryCommand { get; }
         public ICommand CopyCommand { get; }
         public ICommand ShareCommand { get; }
@@ -70,6 +71,7 @@ namespace Caminco.Views
             ScanCommand = new Command(async () => await ScanAsync());
             TakePhotoCommand = new Command(async () => await TakePhotoAsync());
             SharePhotoCommand = new Command<string>(async path => await SharePhotoAsync(path));
+            ViewPhotoCommand = new Command<string>(async path => await ViewPhotoAsync(path));
             SaveToGalleryCommand = new Command<string>(async path => await SaveToGalleryAsync(path));
             CopyCommand = new Command<string>(async text => await CopyAsync(text));
             ShareCommand = new Command<string>(async text => await ShareAsync(text));
@@ -188,6 +190,17 @@ namespace Caminco.Views
             {
                 isScanning = false;
             }
+        }
+
+        /// <summary>ดูรูปเต็มจอ (ซูมได้)</summary>
+        private async Task ViewPhotoAsync(string? path)
+        {
+            if (Host == null || string.IsNullOrEmpty(path) || !File.Exists(path))
+                return;
+            // กันกดซ้ำระหว่างเปิดหน้า
+            if (Host.Navigation.ModalStack.Count > 0)
+                return;
+            await Host.Navigation.PushModalAsync(new PhotoViewerPage(path, () => SharePhotoAsync(path)), animated: true);
         }
 
         private async Task SharePhotoAsync(string? path)

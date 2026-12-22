@@ -23,6 +23,8 @@ namespace Caminco.Platforms.Android
     ///   SAVE_HISTORY        bool    เก็บรูปในประวัติของแอพนี้ ค่าเริ่มต้น true
     ///   FILTER              string  ฟิลเตอร์เอกสาร: NONE / DOCUMENT / GRAYSCALE / BLACK_WHITE (ไม่ส่ง = ฟิลเตอร์ล่าสุดของผู้ใช้ในหน้าแก้ไข)
     ///                               เปิด "แก้ไขรูปหลังถ่าย": เลือกไว้ก่อน ผู้ใช้เปลี่ยนได้ / ไม่ได้เปิดหรือ REVIEW = false: ใส่ให้เลย
+    ///   EDIT                bool    เปิด/ปิดหน้าแก้ไขหลังถ่าย (หมุน/ครอบตัด/ฟิลเตอร์) ครั้งนี้ ไม่สนค่าในหน้าตั้งค่า
+    ///                               ไม่ส่ง = ใช้ค่าในหน้าตั้งค่า / ไม่มีผลเมื่อ REVIEW = false
     ///   MULTIPLE            bool    ถ่ายหลายรูปต่อเนื่อง แล้วส่งกลับทีเดียว (รับ android.intent.extra.ALLOW_MULTIPLE ด้วย)
     ///                               ใช้ไม่ได้กับ output (Uri เดียว) — ส่ง output มาด้วยจะได้รูปเดียว
     ///   MAX_PHOTOS          int     จำนวนรูปสูงสุดเมื่อ MULTIPLE (ค่าเริ่มต้น 20, ไม่เกิน 100)
@@ -54,6 +56,7 @@ namespace Caminco.Platforms.Android
         public const string ExtraTorchOn = "TORCH_ON";
         public const string ExtraSaveHistory = "SAVE_HISTORY";
         public const string ExtraFilter = "FILTER";
+        public const string ExtraEdit = "EDIT";
         public const string ExtraMultiple = "MULTIPLE";
         public const string ExtraMaxPhotos = "MAX_PHOTOS";
 
@@ -92,6 +95,8 @@ namespace Caminco.Platforms.Android
             TorchOn = intent?.GetBooleanExtra(ExtraTorchOn, false) ?? false,
             SaveHistory = intent?.GetBooleanExtra(ExtraSaveHistory, true) ?? true,
             Filter = PhotoFilters.ParseExtraValue(intent?.GetStringExtra(ExtraFilter)),
+            // ไม่ส่งมา = null (ใช้ค่าในหน้าตั้งค่า) — GetBooleanExtra แยก "ไม่ส่ง" กับ false ไม่ได้ จึงเช็ก HasExtra ก่อน
+            Edit = intent?.HasExtra(ExtraEdit) == true ? intent.GetBooleanExtra(ExtraEdit, false) : null,
         };
 
         /// <summary>Uri ปลายทางที่แอพที่เรียกเตรียมไว้ (MediaStore.EXTRA_OUTPUT) — null = ไม่ได้ส่งมา</summary>

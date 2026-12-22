@@ -46,9 +46,20 @@ namespace Caminco.Platforms.Android
             var sample = 1;
             while (longest / (sample * 2) >= maxSize)
                 sample *= 2;
+            // RAM ไม่พอสำหรับภาพที่ถอด + ภาพที่หมุน/ย่อแล้ว — ถอดเล็กลงอีก (รูปเล็กกว่า maxSize แต่ไม่เด้ง)
+            sample = FitBudget((long)bounds.OutWidth * bounds.OutHeight, sample, rotationDegrees != 0 || longest / sample > maxSize ? 2 : 1);
 
-            using var decoded = BitmapFactory.DecodeByteArray(jpeg, 0, jpeg.Length, new BitmapFactory.Options { InSampleSize = sample })
-                ?? throw new InvalidOperationException("อ่านภาพจากกล้องไม่ได้ กรุณาถ่ายใหม่อีกครั้ง");
+            Bitmap decoded;
+            try
+            {
+                decoded = BitmapFactory.DecodeByteArray(jpeg, 0, jpeg.Length, new BitmapFactory.Options { InSampleSize = sample })
+                    ?? throw new InvalidOperationException("อ่านภาพจากกล้องไม่ได้ กรุณาถ่ายใหม่อีกครั้ง");
+            }
+            catch (Java.Lang.OutOfMemoryError)
+            {
+                throw new InvalidOperationException("หน่วยความจำไม่พอสำหรับบันทึกรูปนี้ ลองปิดแอพอื่นหรือลดความละเอียดในตั้งค่า");
+            }
+            using var _ = decoded;
 
             var scale = Math.Min(1f, maxSize / (float)Math.Max(decoded.Width, decoded.Height));
             using var matrix = new Matrix();
@@ -57,9 +68,18 @@ namespace Caminco.Platforms.Android
             if (rotationDegrees != 0)
                 matrix.PostRotate(rotationDegrees);
 
-            var output = matrix.IsIdentity
-                ? decoded
-                : Bitmap.CreateBitmap(decoded, 0, 0, decoded.Width, decoded.Height, matrix, true)!;
+            Bitmap output;
+            try
+            {
+                output = matrix.IsIdentity
+                    ? decoded
+                    : Bitmap.CreateBitmap(decoded, 0, 0, decoded.Width, decoded.Height, matrix, true)!;
+            }
+            catch (Java.Lang.OutOfMemoryError)
+            {
+                decoded.Recycle();
+                throw new InvalidOperationException("หน่วยความจำไม่พอสำหรับบันทึกรูปนี้ ลองปิดแอพอื่นหรือลดความละเอียดในตั้งค่า");
+            }
             try
             {
                 using (var stream = File.Create(outPath))
@@ -88,20 +108,31 @@ namespace Caminco.Platforms.Android
             var bitmaps = new List<Bitmap>();
             try
             {
-                var current = DecodeTransformed(srcPath, rotationDegrees, 0);
+                var total = ((ExifRotation(srcPath) + rotationDegrees) % 360 + 360) % 360;
+                var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+                BitmapFactory.DecodeFile(srcPath, bounds);
+                if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+                    throw new InvalidOperationException("อ่านรูปไม่ได้");
+
+                // ถอดเฉพาะส่วนที่ครอบตัด (BitmapRegionDecoder) — ไม่ต้องถอดภาพเต็มทั้งที่จะตัดทิ้ง
+                // ถ้ายังเกินงบ RAM (เช่นภาพ 200MP ~800MB) ถอดแบบย่อ: ได้รูปเล็กลงแทนที่จะเด้ง
+                var region = SourceRegion(crop, total, bounds.OutWidth, bounds.OutHeight);
+                var copies = total != 0 || filter != PhotoFilter.None ? 2 : 1;
+                var sample = FitBudget((long)region.Width() * region.Height(), 1, copies);
+
+                var current = DecodeRegion(srcPath, region, sample, bounds.OutWidth, bounds.OutHeight);
                 bitmaps.Add(current);
 
-                if (crop is { } c)
+                if (total != 0)
                 {
-                    var x = Math.Clamp((int)Math.Round(c.Left * current.Width), 0, current.Width - 1);
-                    var y = Math.Clamp((int)Math.Round(c.Top * current.Height), 0, current.Height - 1);
-                    var w = Math.Clamp((int)Math.Round(c.Width() * current.Width), 1, current.Width - x);
-                    var h = Math.Clamp((int)Math.Round(c.Height() * current.Height), 1, current.Height - y);
-                    if (x != 0 || y != 0 || w != current.Width || h != current.Height)
-                    {
-                        current = Bitmap.CreateBitmap(current, x, y, w, h)!;
-                        bitmaps.Add(current);
-                    }
+                    using var matrix = new Matrix();
+                    matrix.PostRotate(total);
+                    var rotated = Bitmap.CreateBitmap(current, 0, 0, current.Width, current.Height, matrix, true)!;
+                    // คืนภาพก่อนหมุนทันที — ฟิลเตอร์ทำงานต่อโดยไม่มีภาพเต็มสองชุดค้าง
+                    bitmaps.Remove(current);
+                    Release([current]);
+                    current = rotated;
+                    bitmaps.Add(current);
                 }
 
                 if (filter != PhotoFilter.None)
@@ -248,6 +279,64 @@ namespace Caminco.Platforms.Android
             if (decoded == null)
                 throw new InvalidOperationException("อ่านรูปไม่ได้");
             return ScaleRotate(decoded, total, maxSize);
+        }
+
+        /// <summary>
+        /// inSampleSize (เท่าของ 2, ไม่น้อยกว่า <paramref name="sample"/>) ที่ทำให้ภาพ <paramref name="pixels"/> พิกเซล
+        /// จำนวน <paramref name="copies"/> ชุด (ARGB 4 ไบต์/พิกเซล) อยู่ในงบ RAM ของเครื่องตอนนี้
+        /// </summary>
+        private static int FitBudget(long pixels, int sample, int copies)
+        {
+            var budget = DeviceMemory.ProcessingBudgetBytes();
+            while (sample < 64 && pixels / ((long)sample * sample) * 4 * copies > budget)
+                sample *= 2;
+            return sample;
+        }
+
+        /// <summary>
+        /// ส่วนของไฟล์ต้นฉบับ (พิกเซล ก่อนหมุน) ที่ตรงกับ <paramref name="crop"/> — crop เป็นสัดส่วนของรูปที่หมุน <paramref name="total"/> องศาตามเข็มแล้ว
+        /// </summary>
+        private static global::Android.Graphics.Rect SourceRegion(global::Android.Graphics.RectF? crop, int total, int width, int height)
+        {
+            if (crop is not { } c)
+                return new global::Android.Graphics.Rect(0, 0, width, height);
+            // หมุนตามเข็ม 90°: จุด (x, y) ของต้นฉบับไปอยู่ที่ (1 - y, x) — ย้อนกลับเพื่อหาส่วนในต้นฉบับ
+            var (l, t, r, b) = total switch
+            {
+                90 => (c.Top, 1 - c.Right, c.Bottom, 1 - c.Left),
+                180 => (1 - c.Right, 1 - c.Bottom, 1 - c.Left, 1 - c.Top),
+                270 => (1 - c.Bottom, c.Left, 1 - c.Top, c.Right),
+                _ => (c.Left, c.Top, c.Right, c.Bottom),
+            };
+            var x0 = Math.Clamp((int)Math.Round(l * width), 0, width - 1);
+            var y0 = Math.Clamp((int)Math.Round(t * height), 0, height - 1);
+            var x1 = Math.Clamp((int)Math.Round(r * width), x0 + 1, width);
+            var y1 = Math.Clamp((int)Math.Round(b * height), y0 + 1, height);
+            return new global::Android.Graphics.Rect(x0, y0, x1, y1);
+        }
+
+        /// <summary>ถอดเฉพาะ <paramref name="region"/> ของไฟล์ (ทั้งภาพ = ถอดแบบปกติ)</summary>
+        private static Bitmap DecodeRegion(string path, global::Android.Graphics.Rect region, int sample, int width, int height)
+        {
+            var options = new BitmapFactory.Options { InSampleSize = sample, InMutable = true, InPreferredConfig = Bitmap.Config.Argb8888 };
+            if (region.Left == 0 && region.Top == 0 && region.Right == width && region.Bottom == height)
+                return BitmapFactory.DecodeFile(path, options) ?? throw new InvalidOperationException("อ่านรูปไม่ได้");
+
+            using var decoder = OperatingSystem.IsAndroidVersionAtLeast(31)
+                ? BitmapRegionDecoder.NewInstance(path)
+#pragma warning disable CA1422 // Android 10–11 มีแต่เวอร์ชันนี้
+                : BitmapRegionDecoder.NewInstance(path, false);
+#pragma warning restore CA1422
+            if (decoder == null)
+                throw new InvalidOperationException("อ่านรูปไม่ได้");
+            try
+            {
+                return decoder.DecodeRegion(region, options) ?? throw new InvalidOperationException("อ่านรูปไม่ได้");
+            }
+            finally
+            {
+                decoder.Recycle();
+            }
         }
 
         /// <summary>inSampleSize (เท่าของ 2) ที่ยังได้ด้านยาวไม่น้อยกว่า <paramref name="maxSize"/> — 0 = ไม่ย่อ</summary>
@@ -480,6 +569,16 @@ namespace Caminco.Platforms.Android
                     dst[horizontal ? o * w + i : i * w + o] = max ? acc : acc / count;
                 }
             }
+        }
+
+        /// <summary>ขนาดรูปตามที่แสดงจริง (หมุนตาม EXIF แล้ว) โดยไม่ถอดภาพ — (0, 0) ถ้าอ่านไม่ได้</summary>
+        public static (int Width, int Height) DisplaySize(string path)
+        {
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeFile(path, bounds);
+            if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+                return (0, 0);
+            return ExifRotation(path) is 90 or 270 ? (bounds.OutHeight, bounds.OutWidth) : (bounds.OutWidth, bounds.OutHeight);
         }
 
         /// <summary>องศาจาก EXIF orientation (0 ถ้าไม่มี/อ่านไม่ได้)</summary>

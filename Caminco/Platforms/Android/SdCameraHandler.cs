@@ -401,6 +401,14 @@ namespace Caminco.Controls
                 builder.SetResolutionStrategy(new ResolutionStrategy(
                     new Android.Util.Size(4000, 3000), ResolutionStrategy.FallbackRuleClosestLowerThenHigher));
             }
+            else if (resolution == CameraResolution.Auto)
+            {
+                // อัตโนมัติ: สูงสุดแต่ไม่เกิน ~50MP — เซ็นเซอร์ 100–200MP ไม่ถ่ายเต็มเซ็นเซอร์ (ช้า และ RAM ไม่พอ)
+                var bound = Size43(DeviceMemory.AutoCapturePixels);
+                builder
+                    .SetResolutionStrategy(new ResolutionStrategy(bound, ResolutionStrategy.FallbackRuleClosestLowerThenHigher))!
+                    .SetAllowedResolutionMode(ResolutionSelectorType.PreferHigherResolutionOverCaptureRate);
+            }
             else
             {
                 builder
@@ -408,6 +416,13 @@ namespace Caminco.Controls
                     .SetAllowedResolutionMode(ResolutionSelectorType.PreferHigherResolutionOverCaptureRate);
             }
             return builder.Build()!;
+        }
+
+        /// <summary>ขนาด 4:3 (แนวนอน) ที่มีพิกเซลประมาณ <paramref name="pixels"/></summary>
+        private static Android.Util.Size Size43(long pixels)
+        {
+            var height = (int)Math.Sqrt(pixels * 3 / 4.0);
+            return new Android.Util.Size(height * 4 / 3, height);
         }
 
         private void Capture(TaskCompletionSource<CapturedPhoto> tcs, bool focusFirst)

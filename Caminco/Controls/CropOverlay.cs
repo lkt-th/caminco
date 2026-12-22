@@ -3,20 +3,45 @@ namespace Caminco.Controls
     /// <summary>
     /// กรอบครอบตัดวางทับรูป (รูปแสดงแบบ AspectFit ในพื้นที่เดียวกัน) — ลากมุมเพื่อปรับขนาด ลากในกรอบเพื่อย้าย
     /// <see cref="Crop"/> เป็นสัดส่วน 0..1 ของรูป (ไม่ขึ้นกับขนาดจอ)
+    /// ซูม: บีบ/ถ่างสองนิ้ว (เลื่อนไปพร้อมกัน), แตะสองครั้ง = ซูม/กลับขนาดเดิม, ลากนิ้วเดียวนอกกรอบ = เลื่อนรูปที่ซูมอยู่
+    /// รูปจริง (<see cref="ZoomTarget"/>) ถูกขยาย/เลื่อนด้วย Scale/Translation ให้ตรงกับที่วาดกรอบ
     /// </summary>
     public class CropOverlay : GraphicsView, IDrawable
     {
         /// <summary>ด้านที่เล็กที่สุดของกรอบ (สัดส่วนของรูป)</summary>
         private const float MinSize = 0.1f;
         private const float HandleHitRadius = 36;
+        private const float MaxZoom = 5;
+        private const float DoubleTapZoom = 2.5f;
+        /// <summary>ขยับน้อยกว่านี้ (px) และสั้นกว่า <see cref="TapMaxDuration"/> = แตะ</summary>
+        private const float TapSlop = 12;
+        private static readonly TimeSpan TapMaxDuration = TimeSpan.FromMilliseconds(250);
+        private static readonly TimeSpan DoubleTapInterval = TimeSpan.FromMilliseconds(300);
 
         private Size imageSize;
         private RectF crop = new(0, 0, 1, 1);
 
-        private enum DragMode { None, Move, TopLeft, TopRight, BottomLeft, BottomRight }
+        private enum DragMode { None, Move, TopLeft, TopRight, BottomLeft, BottomRight, Pan, Pinch }
         private DragMode mode;
         private PointF dragStart;
         private RectF cropAtStart;
+        private bool cropEnabled = true;
+
+        // ซูม: ขยายรอบจุดกลางของพื้นที่ แล้วเลื่อนด้วย pan (px บนจอ)
+        private float zoom = 1;
+        private PointF pan;
+        private float zoomAtStart;
+        private PointF panAtStart;
+        private float pinchDistance;
+        private PointF pinchCenter;
+
+        // แยกแตะ/แตะสองครั้ง
+        private DateTime touchDownAt;
+        private PointF touchDownPoint;
+        private bool movedSinceDown;
+        private bool multiTouchSinceDown;
+        private DateTime lastTapAt;
+        private PointF lastTapPoint;
 
         public event EventHandler? CropChanged;
 
@@ -26,8 +51,51 @@ namespace Caminco.Controls
             BackgroundColor = Colors.Transparent;
             StartInteraction += OnStart;
             DragInteraction += OnDrag;
-            EndInteraction += (_, _) => mode = DragMode.None;
+            EndInteraction += OnEnd;
             CancelInteraction += (_, _) => mode = DragMode.None;
+        }
+
+        /// <summary>view ของรูปที่ต้องขยาย/เลื่อนตามการซูม (อยู่ในพื้นที่เดียวกับ overlay)</summary>
+        public VisualElement? ZoomTarget { get; set; }
+
+        /// <summary>false = ไม่แสดง/ไม่ให้ลากกรอบครอบตัด (ยังซูมดูรูปได้)</summary>
+        public bool CropEnabled
+        {
+            get => cropEnabled;
+            set { cropEnabled = value; Invalidate(); }
+        }
+
+        public bool IsZoomed => zoom > 1.001f;
+
+        /// <summary>กลับขนาดเดิม (ไม่ซูม)</summary>
+        public void ResetZoom() => SetZoom(1, PointF.Zero);
+
+        private void SetZoom(float value, PointF offset)
+        {
+            zoom = Math.Clamp(value, 1, MaxZoom);
+            pan = ClampPan(offset);
+            if (ZoomTarget is { } target)
+            {
+                target.AnchorX = 0.5;
+                target.AnchorY = 0.5;
+                target.Scale = zoom;
+                target.TranslationX = pan.X;
+                target.TranslationY = pan.Y;
+            }
+            Invalidate();
+        }
+
+        /// <summary>เลื่อนได้เท่าที่รูปที่ขยายแล้วยังเต็มพื้นที่ (ไม่ให้เลื่อนจนเห็นขอบว่าง)</summary>
+        private PointF ClampPan(PointF offset)
+        {
+            var bounds = ViewBounds;
+            var image = FitRect(bounds);
+            if (image.Width <= 0)
+                return PointF.Zero;
+            static float Limit(float imageSize, float viewSize, float z) => Math.Max(0, (imageSize * z - viewSize) / 2);
+            var maxX = Limit(image.Width, bounds.Width, zoom);
+            var maxY = Limit(image.Height, bounds.Height, zoom);
+            return new PointF(Math.Clamp(offset.X, -maxX, maxX), Math.Clamp(offset.Y, -maxY, maxY));
         }
 
         /// <summary>ขนาด (px) ของรูปที่แสดงอยู่ — ใช้คำนวณตำแหน่งรูปบนจอ</summary>
@@ -47,10 +115,30 @@ namespace Caminco.Controls
         /// <summary>ผู้ใช้ปรับกรอบแล้ว (ไม่ใช่ทั้งรูป)</summary>
         public bool IsCropped => crop.X > 0.001f || crop.Y > 0.001f || crop.Width < 0.999f || crop.Height < 0.999f;
 
-        public void Reset() => Crop = new RectF(0, 0, 1, 1);
+        /// <summary>ไม่ครอบตัด และไม่ซูม</summary>
+        public void Reset()
+        {
+            Crop = new RectF(0, 0, 1, 1);
+            ResetZoom();
+        }
 
-        /// <summary>ตำแหน่งรูปบนจอ (เหมือน Image แบบ AspectFit)</summary>
+        /// <summary>ตำแหน่งรูปบนจอ รวมการซูม/เลื่อน</summary>
         private RectF ImageRect(RectF bounds)
+        {
+            var fit = FitRect(bounds);
+            if (fit.Width <= 0)
+                return fit;
+            var cx = bounds.Center.X;
+            var cy = bounds.Center.Y;
+            return new RectF(
+                cx + (fit.X - cx) * zoom + pan.X,
+                cy + (fit.Y - cy) * zoom + pan.Y,
+                fit.Width * zoom,
+                fit.Height * zoom);
+        }
+
+        /// <summary>ตำแหน่งรูปบนจอก่อนซูม (เหมือน Image แบบ AspectFit)</summary>
+        private RectF FitRect(RectF bounds)
         {
             if (imageSize.Width <= 0 || imageSize.Height <= 0 || bounds.Width <= 0 || bounds.Height <= 0)
                 return RectF.Zero;
@@ -67,6 +155,8 @@ namespace Caminco.Controls
 
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
+            if (!cropEnabled)
+                return;
             var image = ImageRect(ViewBounds);
             if (image.Width <= 0)
                 return;
@@ -116,31 +206,133 @@ namespace Caminco.Controls
                 return;
 
             var p = e.Touches[0];
-            var r = ToScreen(image, crop);
-            static float Distance(PointF a, float x, float y) => MathF.Sqrt((a.X - x) * (a.X - x) + (a.Y - y) * (a.Y - y));
+            touchDownAt = DateTime.UtcNow;
+            touchDownPoint = p;
+            movedSinceDown = false;
+            multiTouchSinceDown = e.Touches.Length > 1;
 
-            var corners = new[]
+            if (e.Touches.Length > 1)
             {
-                (Mode: DragMode.TopLeft, D: Distance(p, r.Left, r.Top)),
-                (Mode: DragMode.TopRight, D: Distance(p, r.Right, r.Top)),
-                (Mode: DragMode.BottomLeft, D: Distance(p, r.Left, r.Bottom)),
-                (Mode: DragMode.BottomRight, D: Distance(p, r.Right, r.Bottom)),
-            };
-            var nearest = corners.MinBy(c => c.D);
-            if (nearest.D <= HandleHitRadius)
-                mode = nearest.Mode;
-            else if (r.Contains(p))
-                mode = DragMode.Move;
-            else
+                StartPinch(e.Touches);
                 return;
+            }
+
+            // แตะสองครั้ง: ซูมเข้าที่จุดนั้น / กลับขนาดเดิม
+            if (touchDownAt - lastTapAt <= DoubleTapInterval && Distance(p, lastTapPoint) <= TapSlop * 3)
+            {
+                lastTapAt = DateTime.MinValue;
+                ToggleZoomAt(p);
+                return;
+            }
 
             dragStart = p;
             cropAtStart = crop;
+            panAtStart = pan;
+
+            if (!cropEnabled)
+            {
+                if (IsZoomed)
+                    mode = DragMode.Pan;
+                return;
+            }
+
+            var r = ToScreen(image, crop);
+            static float Dist(PointF a, float x, float y) => MathF.Sqrt((a.X - x) * (a.X - x) + (a.Y - y) * (a.Y - y));
+
+            var corners = new[]
+            {
+                (Mode: DragMode.TopLeft, D: Dist(p, r.Left, r.Top)),
+                (Mode: DragMode.TopRight, D: Dist(p, r.Right, r.Top)),
+                (Mode: DragMode.BottomLeft, D: Dist(p, r.Left, r.Bottom)),
+                (Mode: DragMode.BottomRight, D: Dist(p, r.Right, r.Bottom)),
+            };
+            var nearest = corners.MinBy(c => c.D);
+            // กรอบเต็มรูป (ยังไม่ได้ครอบตัด) ย้ายไม่ได้อยู่แล้ว — ตอนซูม ลากในกรอบ = เลื่อนรูป
+            var canMove = crop.Width < 0.999f || crop.Height < 0.999f;
+            if (nearest.D <= HandleHitRadius)
+                mode = nearest.Mode;
+            else if (r.Contains(p) && canMove)
+                mode = DragMode.Move;
+            else if (IsZoomed)
+                mode = DragMode.Pan;
+        }
+
+        private static float Distance(PointF a, PointF b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+        private void StartPinch(PointF[] touches)
+        {
+            // นิ้วที่สองลงมาระหว่างลากกรอบ: ยกเลิกการลากกรอบ ใช้ซูมแทน
+            if (mode is not (DragMode.None or DragMode.Pan or DragMode.Pinch))
+                Crop = cropAtStart;
+            mode = DragMode.Pinch;
+            multiTouchSinceDown = true;
+            pinchDistance = Math.Max(1, Distance(touches[0], touches[1]));
+            pinchCenter = new PointF((touches[0].X + touches[1].X) / 2, (touches[0].Y + touches[1].Y) / 2);
+            zoomAtStart = zoom;
+            panAtStart = pan;
+        }
+
+        /// <summary>ขยายรอบจุด <paramref name="focus"/> บนจอ (จุดนั้นอยู่ที่ <paramref name="screen"/> หลังซูม)</summary>
+        private void ZoomAround(float newZoom, PointF focus, PointF screen, float fromZoom, PointF fromPan)
+        {
+            newZoom = Math.Clamp(newZoom, 1, MaxZoom);
+            var center = ViewBounds.Center;
+            // ตำแหน่งของจุดนั้นบนรูปก่อนซูม (เทียบกับจุดกลาง)
+            var qx = (focus.X - center.X - fromPan.X) / fromZoom;
+            var qy = (focus.Y - center.Y - fromPan.Y) / fromZoom;
+            zoom = newZoom; // ClampPan ใช้ค่าซูมใหม่
+            SetZoom(newZoom, new PointF(screen.X - center.X - qx * newZoom, screen.Y - center.Y - qy * newZoom));
+        }
+
+        private void ToggleZoomAt(PointF p)
+        {
+            if (IsZoomed)
+                ResetZoom();
+            else
+                ZoomAround(DoubleTapZoom, p, p, zoom, pan);
+        }
+
+        private void OnEnd(object? sender, TouchEventArgs e)
+        {
+            mode = DragMode.None;
+            // แตะเฉย ๆ (ไม่ลาก นิ้วเดียว) — จำไว้ดูว่าเป็นแตะสองครั้งไหม
+            if (!movedSinceDown && !multiTouchSinceDown && DateTime.UtcNow - touchDownAt <= TapMaxDuration)
+            {
+                lastTapAt = DateTime.UtcNow;
+                lastTapPoint = touchDownPoint;
+            }
         }
 
         private void OnDrag(object? sender, TouchEventArgs e)
         {
-            if (mode == DragMode.None || e.Touches.Length == 0)
+            if (e.Touches.Length == 0)
+                return;
+            if (Distance(e.Touches[0], touchDownPoint) > TapSlop)
+                movedSinceDown = true;
+
+            if (e.Touches.Length > 1)
+            {
+                if (mode != DragMode.Pinch)
+                    StartPinch(e.Touches);
+                var distance = Math.Max(1, Distance(e.Touches[0], e.Touches[1]));
+                var center = new PointF((e.Touches[0].X + e.Touches[1].X) / 2, (e.Touches[0].Y + e.Touches[1].Y) / 2);
+                ZoomAround(zoomAtStart * distance / pinchDistance, pinchCenter, center, zoomAtStart, panAtStart);
+                return;
+            }
+            if (mode == DragMode.Pinch)
+            {
+                // ยกนิ้วหนึ่งออก — เลื่อนต่อด้วยนิ้วที่เหลือ
+                mode = DragMode.Pan;
+                dragStart = e.Touches[0];
+                panAtStart = pan;
+                return;
+            }
+            if (mode == DragMode.Pan)
+            {
+                SetZoom(zoom, new PointF(panAtStart.X + e.Touches[0].X - dragStart.X, panAtStart.Y + e.Touches[0].Y - dragStart.Y));
+                return;
+            }
+            if (mode == DragMode.None)
                 return;
             var image = ImageRect(ViewBounds);
             if (image.Width <= 0)
