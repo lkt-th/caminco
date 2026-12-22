@@ -16,7 +16,7 @@ namespace Caminco.Views
 
             // แก้ไขรูปหลังถ่าย
             var editSwitch = CreateSwitch(AppSettings.EditAfterCapture, value => AppSettings.EditAfterCapture = value);
-            var editRow = CreateRow("\ue3c9", "แก้ไขรูปหลังถ่าย", "หมุนและครอบตัดรูปก่อนบันทึก/ส่งให้แอพที่เรียก", editSwitch);
+            var editRow = CreateRow("\ue3c9", "แก้ไขรูปหลังถ่าย", "หมุน ครอบตัด และใส่ฟิลเตอร์เอกสารก่อนบันทึก/ส่งให้แอพที่เรียก", editSwitch);
             editRow.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => editSwitch.IsToggled = !editSwitch.IsToggled) });
 
             // บันทึกลงคลังภาพอัตโนมัติ

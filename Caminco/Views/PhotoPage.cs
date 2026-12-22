@@ -1,11 +1,11 @@
-﻿using Caminco.Controls;
+using Caminco.Controls;
 using Caminco.Services;
 
 namespace Caminco.Views
 {
     /// <summary>
     /// หน้าถ่ายรูปเต็มจอ (CameraX) — ใช้ทั้งตอนเปิดจากหน้าแรก และตอนแอพอื่นเรียกผ่าน Android Intent
-    /// ถ่าย → (ตรวจรูป: ถ่ายใหม่ / ใช้รูปนี้ — ถ้าเปิด "แก้ไขรูปหลังถ่าย" ในตั้งค่า หมุน/ครอบตัดได้ด้วย)
+    /// ถ่าย → (ตรวจรูป: ถ่ายใหม่ / ใช้รูปนี้ — ถ้าเปิด "แก้ไขรูปหลังถ่าย" ในตั้งค่า หมุน/ครอบตัด/ใส่ฟิลเตอร์เอกสารได้ด้วย)
     /// → แจ้งผลครั้งเดียวผ่าน <see cref="Completed"/> (null = ยกเลิก)
     /// </summary>
     public class PhotoPage : ContentPage
@@ -28,10 +28,14 @@ namespace Caminco.Views
         private readonly ZoomSlider zoomSlider = new();
         private readonly ExposureSlider exposureSlider = new();
         private SdCamera? camera;
-        private PhotoResult? pending;
+        /// <summary>รูปที่ถ่ายแล้ว — ไฟล์อาจยังบันทึกไม่เสร็จ (<see cref="PendingPhoto.Save"/>)</summary>
+        private PendingPhoto? pending;
         /// <summary>ภาพตัวอย่างในหน้าแก้ไข (ไฟล์ชั่วคราว)</summary>
         private PhotoResult? preview;
         private int editRotation;
+        private PhotoFilter editFilter = AppSettings.LastPhotoFilter;
+        private readonly View filterBar;
+        private readonly Dictionary<PhotoFilter, Button> filterButtons = [];
         private bool torchOn;
         private bool completed;
         private bool capturing;
@@ -129,6 +133,36 @@ namespace Caminco.Views
                 Children = { rotateLeft, rotateRight, reset }
             };
 
+            // ฟิลเตอร์เอกสาร: ปุ่มเลือกแถวเดียวเหนือแถบ "ใช้รูปนี้"
+            var filterGrid = new Grid { ColumnSpacing = 8 };
+            foreach (var filter in PhotoFilters.All)
+            {
+                var button = new Button
+                {
+                    Text = filter.DisplayName(),
+                    FontSize = 13,
+                    HeightRequest = 36,
+                    Padding = new Thickness(4, 0),
+                    CornerRadius = 18,
+                    BorderWidth = 1,
+                    Command = new Command(async () => await SetFilterAsync(filter))
+                };
+                SemanticProperties.SetDescription(button, $"ฟิลเตอร์ {filter.DisplayName()}");
+                filterGrid.ColumnDefinitions.Add(new(GridLength.Star));
+                Grid.SetColumn(button, filterGrid.Children.Count);
+                filterGrid.Children.Add(button);
+                filterButtons[filter] = button;
+            }
+            filterBar = new Grid
+            {
+                IsVisible = editEnabled,
+                Padding = new Thickness(16, 10, 16, 0),
+                BackgroundColor = overlay,
+                Children = { filterGrid }
+            };
+            Grid.SetRow(filterBar, 2);
+            UpdateFilterButtons();
+
             var retakeButton = CreateIconButton("\ue042", "ถ่ายใหม่", Retake);
             var useButton = new Button
             {
@@ -148,14 +182,14 @@ namespace Caminco.Views
                 BackgroundColor = overlay,
                 Children = { retakeButton, useButton }
             };
-            Grid.SetRow(reviewBar, 2);
+            Grid.SetRow(reviewBar, 3);
 
             reviewLayer = new Grid
             {
                 IsVisible = false,
                 BackgroundColor = Colors.Black,
-                RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
-                Children = { editToolbar, imageArea, reviewBar }
+                RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
+                Children = { editToolbar, imageArea, filterBar, reviewBar }
             };
 
             busyLayer = new Grid
@@ -187,6 +221,44 @@ namespace Caminco.Views
             VerticalOptions = LayoutOptions.Center,
             Command = new Command(action)
         };
+
+        private void UpdateFilterButtons()
+        {
+            var primary = (Color)Application.Current!.Resources["Primary"];
+            foreach (var (filter, button) in filterButtons)
+            {
+                var selected = filter == editFilter;
+                button.BackgroundColor = selected ? primary : Colors.Transparent;
+                button.BorderColor = selected ? primary : Color.FromArgb("#80FFFFFF");
+                button.TextColor = Colors.White;
+                button.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
+            }
+        }
+
+        private async Task SetFilterAsync(PhotoFilter filter)
+        {
+            if (pending == null || busyLayer.IsVisible || filter == editFilter)
+                return;
+            var previous = editFilter;
+            editFilter = filter;
+            UpdateFilterButtons();
+            busyLayer.IsVisible = true;
+            try
+            {
+                await LoadPreviewAsync();
+                AppSettings.LastPhotoFilter = filter;
+            }
+            catch (Exception ex)
+            {
+                editFilter = previous;
+                UpdateFilterButtons();
+                await DisplayAlertAsync("ใส่ฟิลเตอร์ไม่สำเร็จ", ex.Message, "ตกลง");
+            }
+            finally
+            {
+                busyLayer.IsVisible = false;
+            }
+        }
 
         private void ToggleTorch()
         {
@@ -271,22 +343,40 @@ namespace Caminco.Views
             shutterButton.IsEnabled = false;
             try
             {
-                var photo = await camera.CaptureAsync(focusFirst: true);
-                var result = await PhotoStore.SaveAsync(photo, request);
+                // ไม่สั่งโฟกัสใหม่ก่อนถ่าย: กล้องโฟกัสต่อเนื่องอยู่แล้ว (แตะเพื่อโฟกัสจุดอื่นได้)
+                // การสั่ง AF ใหม่ทำให้กล้องกวาดโฟกัสทั้งรอบ + โหมดคุณภาพสูงสุดรอ 3A ซ้ำ — ช้าลง ~2 วินาที (วัดบนเครื่องจริง)
+                var photo = await camera.CaptureAsync(focusFirst: false);
 
                 if (!request.Review)
                 {
-                    Complete(result);
+                    Complete(await PhotoStore.SaveAsync(photo, request));
                     return;
                 }
 
-                pending = result;
                 editRotation = 0;
+                editFilter = editEnabled ? AppSettings.LastPhotoFilter : PhotoFilter.None;
+                UpdateFilterButtons();
                 cropOverlay.Reset();
-                if (editEnabled)
-                    await LoadPreviewAsync();
-                else
-                    reviewImage.Source = ImageSource.FromFile(result.FilePath);
+
+                // แสดงหน้าตรวจรูปทันทีจากภาพในหน่วยความจำ — บันทึกภาพเต็มต่อเบื้องหลัง ("ใช้รูปนี้" รอให้เสร็จ)
+                // งานบันทึกเริ่มหลังภาพตัวอย่างเสร็จ จะได้ไม่แย่ง CPU กันตอนที่ผู้ใช้รอดูรูป
+                var previewReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var (path, save) = PhotoStore.StartSave(photo, request, previewReady.Task);
+                pending = new PendingPhoto(path, save);
+                try
+                {
+                    await PhotoStore.SeedEditPreviewAsync(photo, path);
+                }
+                catch (Exception ex)
+                {
+                    // ทำภาพตัวอย่างจากหน่วยความจำไม่ได้ — LoadPreviewAsync รอไฟล์แล้วอ่านจากไฟล์แทน
+                    System.Diagnostics.Debug.WriteLine($"seed preview failed: {ex}");
+                }
+                finally
+                {
+                    previewReady.TrySetResult();
+                }
+                await LoadPreviewAsync();
                 reviewLayer.IsVisible = true;
             }
             catch (TaskCanceledException)
@@ -310,7 +400,9 @@ namespace Caminco.Views
         {
             if (pending == null)
                 return;
-            var next = await PhotoStore.CreateEditPreviewAsync(pending.FilePath, editRotation);
+            if (!PhotoStore.HasEditPreview(pending.Path))
+                await pending.Save; // ไม่มีภาพในหน่วยความจำ — ต้องอ่านจากไฟล์ที่บันทึกเสร็จแล้ว
+            var next = await PhotoStore.CreateEditPreviewAsync(pending.Path, editRotation, editFilter);
             var old = preview;
             preview = next;
             reviewImage.Source = ImageSource.FromFile(next.FilePath);
@@ -339,14 +431,31 @@ namespace Caminco.Views
             }
         }
 
+        /// <summary>เริ่มใหม่: ไม่หมุน ไม่ครอบตัด ไม่ใส่ฟิลเตอร์</summary>
         private async Task ResetEditAsync()
         {
-            if (editRotation == 0)
-            {
-                cropOverlay.Reset();
+            if (pending == null || busyLayer.IsVisible)
                 return;
+            cropOverlay.Reset();
+            if (editRotation == 0 && editFilter == PhotoFilter.None)
+                return;
+            editRotation = 0;
+            editFilter = PhotoFilter.None;
+            AppSettings.LastPhotoFilter = PhotoFilter.None;
+            UpdateFilterButtons();
+            busyLayer.IsVisible = true;
+            try
+            {
+                await LoadPreviewAsync();
             }
-            await RotateAsync(-editRotation);
+            catch (Exception ex)
+            {
+                await DisplayAlertAsync("เริ่มใหม่ไม่สำเร็จ", ex.Message, "ตกลง");
+            }
+            finally
+            {
+                busyLayer.IsVisible = false;
+            }
         }
 
         private async Task UsePhotoAsync()
@@ -354,22 +463,25 @@ namespace Caminco.Views
             if (pending == null || busyLayer.IsVisible || completed)
                 return;
 
-            if (!editEnabled || (editRotation == 0 && !cropOverlay.IsCropped))
-            {
-                Complete(pending);
-                return;
-            }
-
             busyLayer.IsVisible = true;
             try
             {
+                // ปกติบันทึกเสร็จแล้วระหว่างที่ผู้ใช้ดูรูป
+                var saved = await pending.Save;
+                if (!editEnabled || (editRotation == 0 && !cropOverlay.IsCropped && editFilter == PhotoFilter.None))
+                {
+                    Complete(saved);
+                    return;
+                }
+
                 var crop = cropOverlay.IsCropped ? cropOverlay.Crop : (RectF?)null;
-                pending = await PhotoStore.ApplyEditAsync(pending, editRotation, crop, request.Quality);
-                Complete(pending);
+                var edited = await PhotoStore.ApplyEditAsync(saved, editRotation, crop, editFilter, request.Quality);
+                pending = null; // ApplyEditAsync ลบไฟล์เดิมแล้ว
+                Complete(edited);
             }
             catch (Exception ex)
             {
-                await DisplayAlertAsync("บันทึกการแก้ไขไม่สำเร็จ", ex.Message, "ตกลง");
+                await DisplayAlertAsync("บันทึกรูปไม่สำเร็จ", ex.Message, "ตกลง");
             }
             finally
             {
@@ -379,7 +491,7 @@ namespace Caminco.Views
 
         private void Retake()
         {
-            PhotoStore.Delete(pending?.FilePath);
+            Discard(pending);
             PhotoStore.Delete(preview?.FilePath);
             pending = null;
             preview = null;
@@ -388,6 +500,17 @@ namespace Caminco.Views
             reviewImage.Source = null;
             reviewLayer.IsVisible = false;
         }
+
+        /// <summary>ทิ้งรูปที่ยังไม่ได้ใช้ — รอให้บันทึกเสร็จก่อนแล้วค่อยลบไฟล์</summary>
+        private static void Discard(PendingPhoto? photo)
+        {
+            if (photo == null)
+                return;
+            PhotoStore.ReleaseEditPreview(photo.Path);
+            photo.Save.ContinueWith(_ => PhotoStore.Delete(photo.Path), TaskScheduler.Default);
+        }
+
+        private sealed record PendingPhoto(string Path, Task<PhotoResult> Save);
 
         private void ReleaseCamera()
         {
@@ -421,7 +544,9 @@ namespace Caminco.Views
 
             // ยกเลิกระหว่างตรวจรูป — ทิ้งรูปที่ยังไม่ได้ใช้
             if (result == null)
-                PhotoStore.Delete(pending?.FilePath);
+                Discard(pending);
+            else
+                PhotoStore.ReleaseEditPreview(pending?.Path);
             PhotoStore.Delete(preview?.FilePath);
             pending = null;
             preview = null;

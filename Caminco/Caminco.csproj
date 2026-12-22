@@ -9,6 +9,7 @@
 		<SingleProject>true</SingleProject>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
 		<!-- XAML source generation (เหมือนแอพ SDA) -->
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>

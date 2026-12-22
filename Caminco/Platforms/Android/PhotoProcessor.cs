@@ -2,6 +2,7 @@ using Android.Content;
 using Android.Graphics;
 using Android.Media;
 using Android.Provider;
+using Caminco.Services;
 
 namespace Caminco.Platforms.Android
 {
@@ -80,56 +81,15 @@ namespace Caminco.Platforms.Android
         /// แก้ไขรูป: หมุนเพิ่ม <paramref name="rotationDegrees"/> (ทวีคูณของ 90) แล้วครอบตัดตาม <paramref name="crop"/>
         /// (สัดส่วน 0..1 ของรูปที่หมุนแล้ว — null = ไม่ครอบตัด) เขียนเป็น JPEG ใหม่ที่ <paramref name="outPath"/>
         /// ทำจากไฟล์ต้นฉบับทุกครั้ง (หมุนหลายรอบไม่ถูกบีบอัดซ้ำหลายรุ่น) — อ่าน EXIF orientation ของต้นฉบับด้วย (กรณี MAX_SIZE = 0)
-        /// <paramref name="maxSize"/> > 0 = ย่อให้ด้านยาวไม่เกินค่านี้ (ใช้ทำภาพตัวอย่างบนจอ)
+        /// <paramref name="filter"/> ใช้หลังครอบตัด (ประมาณพื้นกระดาษจากส่วนที่เหลือเท่านั้น)
         /// </summary>
-        public static (int Width, int Height) Edit(string srcPath, int rotationDegrees, global::Android.Graphics.RectF? crop, int quality, string outPath, int maxSize = 0)
+        public static (int Width, int Height) Edit(string srcPath, int rotationDegrees, global::Android.Graphics.RectF? crop, int quality, string outPath, PhotoFilter filter = PhotoFilter.None)
         {
-            var total = (ExifRotation(srcPath) + rotationDegrees) % 360;
-            total = (total + 360) % 360;
-
-            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
-            BitmapFactory.DecodeFile(srcPath, bounds);
-            var sample = 1;
-            if (maxSize > 0)
-            {
-                var longest = Math.Max(bounds.OutWidth, bounds.OutHeight);
-                while (longest / (sample * 2) >= maxSize)
-                    sample *= 2;
-            }
-
-            Bitmap? decoded;
+            var bitmaps = new List<Bitmap>();
             try
             {
-                decoded = BitmapFactory.DecodeFile(srcPath, new BitmapFactory.Options { InSampleSize = sample });
-            }
-            catch (Java.Lang.OutOfMemoryError)
-            {
-                throw new InvalidOperationException("รูปใหญ่เกินกว่าจะแก้ไขบนเครื่องนี้ได้");
-            }
-            if (decoded == null)
-                throw new InvalidOperationException("อ่านรูปไม่ได้");
-
-            var bitmaps = new List<Bitmap> { decoded };
-            try
-            {
-                var current = decoded;
-                if (total != 0 || maxSize > 0)
-                {
-                    using var matrix = new Matrix();
-                    if (maxSize > 0)
-                    {
-                        var scale = Math.Min(1f, maxSize / (float)Math.Max(current.Width, current.Height));
-                        if (scale < 1f)
-                            matrix.PostScale(scale, scale);
-                    }
-                    if (total != 0)
-                        matrix.PostRotate(total);
-                    if (!matrix.IsIdentity)
-                    {
-                        current = Bitmap.CreateBitmap(current, 0, 0, current.Width, current.Height, matrix, true)!;
-                        bitmaps.Add(current);
-                    }
-                }
+                var current = DecodeTransformed(srcPath, rotationDegrees, 0);
+                bitmaps.Add(current);
 
                 if (crop is { } c)
                 {
@@ -144,6 +104,12 @@ namespace Caminco.Platforms.Android
                     }
                 }
 
+                if (filter != PhotoFilter.None)
+                {
+                    current = EnsureMutable(current, bitmaps);
+                    ApplyDocumentFilter(current, filter);
+                }
+
                 using (var stream = File.Create(outPath))
                     current.Compress(Bitmap.CompressFormat.Jpeg!, Math.Clamp(quality, 1, 100), stream);
                 return (current.Width, current.Height);
@@ -154,10 +120,364 @@ namespace Caminco.Platforms.Android
             }
             finally
             {
-                foreach (var bitmap in bitmaps.Distinct())
+                Release(bitmaps);
+            }
+        }
+
+        // ===== ภาพตัวอย่างในหน้าแก้ไข =====
+        // เก็บภาพที่ถอด/ย่อแล้วของรูปที่กำลังแก้ไว้ในหน่วยความจำ (~8MB ที่ 1600px)
+        // หมุน/เปลี่ยนฟิลเตอร์จึงไม่ต้องถอด JPEG จากไฟล์ใหม่ทุกครั้ง
+
+        private static readonly object previewLock = new();
+        private static string? previewSource;
+        private static int previewMaxSize;
+        private static Bitmap? previewBase;
+
+        /// <summary>ภาพตัวอย่างของการแก้ไข (หมุน + ฟิลเตอร์ ย่อให้ด้านยาวไม่เกิน <paramref name="maxSize"/>) เขียนเป็น JPEG ที่ <paramref name="outPath"/></summary>
+        public static (int Width, int Height) EditPreview(string srcPath, int rotationDegrees, PhotoFilter filter, int maxSize, int quality, string outPath)
+        {
+            lock (previewLock)
+            {
+                var bitmaps = new List<Bitmap>();
+                try
                 {
-                    bitmap.Recycle();
-                    bitmap.Dispose();
+                    if (previewBase == null || previewSource != srcPath || previewMaxSize != maxSize)
+                    {
+                        ReleasePreviewCacheLocked();
+                        previewBase = DecodeTransformed(srcPath, 0, maxSize);
+                        previewSource = srcPath;
+                        previewMaxSize = maxSize;
+                    }
+
+                    var current = previewBase;
+                    rotationDegrees = ((rotationDegrees % 360) + 360) % 360;
+                    if (rotationDegrees != 0)
+                    {
+                        using var matrix = new Matrix();
+                        matrix.PostRotate(rotationDegrees);
+                        current = Bitmap.CreateBitmap(current, 0, 0, current.Width, current.Height, matrix, true)!;
+                        bitmaps.Add(current);
+                    }
+                    if (filter != PhotoFilter.None)
+                    {
+                        // ห้ามเขียนทับ previewBase
+                        current = ReferenceEquals(current, previewBase) ? Copy(current, bitmaps) : EnsureMutable(current, bitmaps);
+                        ApplyDocumentFilter(current, filter);
+                    }
+
+                    using (var stream = File.Create(outPath))
+                        current.Compress(Bitmap.CompressFormat.Jpeg!, Math.Clamp(quality, 1, 100), stream);
+                    return (current.Width, current.Height);
+                }
+                catch (Java.Lang.OutOfMemoryError)
+                {
+                    ReleasePreviewCacheLocked();
+                    throw new InvalidOperationException("รูปใหญ่เกินกว่าจะแก้ไขบนเครื่องนี้ได้");
+                }
+                finally
+                {
+                    Release(bitmaps.Where(b => !ReferenceEquals(b, previewBase)));
+                }
+            }
+        }
+
+        /// <summary>
+        /// ใส่ภาพตัวอย่างของรูปที่จะบันทึกที่ <paramref name="key"/> จาก JPEG ในหน่วยความจำ — ไม่ต้องรอเขียนไฟล์
+        /// (ภาพตั้งตรงแล้ว เหมือนกับที่ถอดจากไฟล์ที่บันทึกเสร็จ)
+        /// </summary>
+        public static void SeedPreview(byte[] jpeg, int rotationDegrees, string key, int maxSize)
+        {
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeByteArray(jpeg, 0, jpeg.Length, bounds);
+            var decoded = BitmapFactory.DecodeByteArray(jpeg, 0, jpeg.Length,
+                new BitmapFactory.Options { InSampleSize = SampleSize(bounds, maxSize), InMutable = true })
+                ?? throw new InvalidOperationException("อ่านภาพจากกล้องไม่ได้ กรุณาถ่ายใหม่อีกครั้ง");
+            var bitmap = ScaleRotate(decoded, rotationDegrees, maxSize);
+            lock (previewLock)
+            {
+                ReleasePreviewCacheLocked();
+                previewBase = bitmap;
+                previewSource = key;
+                previewMaxSize = maxSize;
+            }
+        }
+
+        public static bool HasPreview(string key, int maxSize)
+        {
+            lock (previewLock)
+                return previewBase != null && previewSource == key && previewMaxSize == maxSize;
+        }
+
+        /// <summary>คืนหน่วยความจำของภาพตัวอย่างของรูป <paramref name="key"/> (เรียกเมื่อออกจากหน้าแก้ไข/ถ่ายใหม่)</summary>
+        public static void ReleasePreviewCache(string key)
+        {
+            lock (previewLock)
+                if (previewSource == key)
+                    ReleasePreviewCacheLocked();
+        }
+
+        private static void ReleasePreviewCacheLocked()
+        {
+            if (previewBase != null)
+                Release([previewBase]);
+            previewBase = null;
+            previewSource = null;
+        }
+
+        /// <summary>
+        /// ถอดภาพจากไฟล์ (ย่อแบบ inSampleSize ถ้า <paramref name="maxSize"/> > 0) แล้วย่อ/หมุนตาม EXIF + <paramref name="rotationDegrees"/>
+        /// คืน bitmap ใหม่ 1 ตัว (ตัวกลางถูก recycle แล้ว)
+        /// </summary>
+        private static Bitmap DecodeTransformed(string srcPath, int rotationDegrees, int maxSize)
+        {
+            var total = (ExifRotation(srcPath) + rotationDegrees) % 360;
+            total = (total + 360) % 360;
+
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeFile(srcPath, bounds);
+
+            Bitmap? decoded;
+            try
+            {
+                decoded = BitmapFactory.DecodeFile(srcPath, new BitmapFactory.Options { InSampleSize = SampleSize(bounds, maxSize), InMutable = true });
+            }
+            catch (Java.Lang.OutOfMemoryError)
+            {
+                throw new InvalidOperationException("รูปใหญ่เกินกว่าจะแก้ไขบนเครื่องนี้ได้");
+            }
+            if (decoded == null)
+                throw new InvalidOperationException("อ่านรูปไม่ได้");
+            return ScaleRotate(decoded, total, maxSize);
+        }
+
+        /// <summary>inSampleSize (เท่าของ 2) ที่ยังได้ด้านยาวไม่น้อยกว่า <paramref name="maxSize"/> — 0 = ไม่ย่อ</summary>
+        private static int SampleSize(BitmapFactory.Options bounds, int maxSize)
+        {
+            var sample = 1;
+            if (maxSize > 0)
+            {
+                var longest = Math.Max(bounds.OutWidth, bounds.OutHeight);
+                while (longest / (sample * 2) >= maxSize)
+                    sample *= 2;
+            }
+            return sample;
+        }
+
+        /// <summary>ย่อให้ด้านยาวไม่เกิน <paramref name="maxSize"/> (0 = ไม่ย่อ) และหมุน <paramref name="total"/> องศา — recycle <paramref name="decoded"/> ถ้าได้ bitmap ใหม่</summary>
+        private static Bitmap ScaleRotate(Bitmap decoded, int total, int maxSize)
+        {
+            total = ((total % 360) + 360) % 360;
+            using var matrix = new Matrix();
+            if (maxSize > 0)
+            {
+                var scale = Math.Min(1f, maxSize / (float)Math.Max(decoded.Width, decoded.Height));
+                if (scale < 1f)
+                    matrix.PostScale(scale, scale);
+            }
+            if (total != 0)
+                matrix.PostRotate(total);
+            if (matrix.IsIdentity)
+                return decoded;
+
+            try
+            {
+                return Bitmap.CreateBitmap(decoded, 0, 0, decoded.Width, decoded.Height, matrix, true)!;
+            }
+            finally
+            {
+                Release([decoded]);
+            }
+        }
+
+        /// <summary>bitmap ที่เขียนพิกเซลได้ (ARGB_8888) — คัดลอกถ้าจำเป็น สำเนาใส่ใน <paramref name="owned"/></summary>
+        private static Bitmap EnsureMutable(Bitmap bitmap, List<Bitmap> owned) =>
+            bitmap.IsMutable && bitmap.GetConfig() == Bitmap.Config.Argb8888 ? bitmap : Copy(bitmap, owned);
+
+        private static Bitmap Copy(Bitmap bitmap, List<Bitmap> owned)
+        {
+            var copy = bitmap.Copy(Bitmap.Config.Argb8888!, true)!;
+            owned.Add(copy);
+            return copy;
+        }
+
+        private static void Release(IEnumerable<Bitmap> bitmaps)
+        {
+            foreach (var bitmap in bitmaps.Distinct().ToList())
+            {
+                bitmap.Recycle();
+                bitmap.Dispose();
+            }
+        }
+
+        /// <summary>ด้านยาวของภาพย่อที่ใช้ประมาณสีพื้นกระดาษ</summary>
+        private const int BackgroundSize = 96;
+
+        /// <summary>ความละเอียดของตารางค่าฟิลเตอร์ (ค่าเทียบพื้นกระดาษ 0..1)</summary>
+        private const int LutSize = 1024;
+
+        /// <summary>
+        /// ฟิลเตอร์เอกสาร (เขียนทับใน <paramref name="bitmap"/> ซึ่งต้องเป็น ARGB_8888 แบบแก้ไขได้):
+        ///  1. ย่อภาพเหลือ ~96px → max filter (ลบตัวอักษรที่มืดกว่าพื้น) → blur = สีพื้นกระดาษ ณ แต่ละจุด
+        ///  2. หารแต่ละพิกเซลด้วยสีพื้น (bilinear) → เงา/แสงเหลือง/แสงไม่ทั่วหายไป พื้นกลายเป็นขาว
+        ///  3. แปลงค่าผ่านตาราง (สี / เทา / ขาว-ดำ) ที่คำนวณไว้ครั้งเดียว
+        /// เขียนลงหน่วยความจำของ bitmap โดยตรง (LockPixels) แบ่งแถบแถวให้ทุกคอร์ทำพร้อมกัน
+        /// </summary>
+        private static unsafe void ApplyDocumentFilter(Bitmap bitmap, PhotoFilter filter)
+        {
+            int w = bitmap.Width, h = bitmap.Height;
+            var s = Math.Min(1f, BackgroundSize / (float)Math.Max(w, h));
+            int bw = Math.Max(1, (int)Math.Round(w * s)), bh = Math.Max(1, (int)Math.Round(h * s));
+
+            var bgR = new float[bw * bh];
+            var bgG = new float[bw * bh];
+            var bgB = new float[bw * bh];
+            {
+                // ภาพเล็กกว่า 96px อยู่แล้ว CreateScaledBitmap คืนตัวเดิม — ห้าม recycle/dispose
+                var small = Bitmap.CreateScaledBitmap(bitmap, bw, bh, true)!;
+                var px = new int[bw * bh];
+                small.GetPixels(px, 0, bw, 0, 0, bw, bh);
+                if (!ReferenceEquals(small, bitmap))
+                    Release([small]);
+                for (var i = 0; i < px.Length; i++)
+                {
+                    bgR[i] = (px[i] >> 16) & 0xFF;
+                    bgG[i] = (px[i] >> 8) & 0xFF;
+                    bgB[i] = px[i] & 0xFF;
+                }
+            }
+            foreach (var channel in new[] { bgR, bgG, bgB })
+            {
+                Separable(channel, bw, bh, 2, max: true);
+                Separable(channel, bw, bh, 3, max: false);
+                Separable(channel, bw, bh, 3, max: false);
+                // คูณ (LutSize - 1) ไว้เลย: ผลคูณกับค่าพิกเซล = ตำแหน่งในตาราง
+                // พื้นมืด (ไม่ใช่กระดาษ) ขยายไม่เกิน 4 เท่า — ไม่ขยายสัญญาณรบกวนจนเป็นเม็ดสี
+                for (var i = 0; i < channel.Length; i++)
+                    channel[i] = (LutSize - 1) / Math.Max(channel[i], 64f);
+            }
+
+            // ตำแหน่งในภาพย่อของแต่ละคอลัมน์ (คำนวณครั้งเดียว)
+            var x0 = new int[w];
+            var x1 = new int[w];
+            var tx = new float[w];
+            for (var x = 0; x < w; x++)
+            {
+                var fx = Math.Clamp((x + 0.5f) * bw / w - 0.5f, 0f, bw - 1);
+                x0[x] = (int)fx;
+                x1[x] = Math.Min(x0[x] + 1, bw - 1);
+                tx[x] = fx - x0[x];
+            }
+
+            var lut = BuildLut(filter);
+            var gray = filter != PhotoFilter.Document;
+            var stride = bitmap.RowBytes;
+            const int Strip = 64;
+
+            var pixels = bitmap.LockPixels();
+            try
+            {
+                Parallel.For(0, (h + Strip - 1) / Strip, strip =>
+                {
+                    var rowR = new float[bw];
+                    var rowG = new float[bw];
+                    var rowB = new float[bw];
+                    var end = Math.Min(h, (strip + 1) * Strip);
+                    for (var y = strip * Strip; y < end; y++)
+                    {
+                        var fy = Math.Clamp((y + 0.5f) * bh / h - 0.5f, 0f, bh - 1);
+                        var y0 = (int)fy;
+                        var y1 = Math.Min(y0 + 1, bh - 1);
+                        var ty = fy - y0;
+                        for (var i = 0; i < bw; i++)
+                        {
+                            rowR[i] = bgR[y0 * bw + i] + (bgR[y1 * bw + i] - bgR[y0 * bw + i]) * ty;
+                            rowG[i] = bgG[y0 * bw + i] + (bgG[y1 * bw + i] - bgG[y0 * bw + i]) * ty;
+                            rowB[i] = bgB[y0 * bw + i] + (bgB[y1 * bw + i] - bgB[y0 * bw + i]) * ty;
+                        }
+
+                        // ARGB_8888 ในหน่วยความจำเรียง R,G,B,A → อ่านเป็น uint (little-endian) = 0xAABBGGRR
+                        var row = (uint*)((byte*)pixels + (long)y * stride);
+                        for (var x = 0; x < w; x++)
+                        {
+                            int a = x0[x], b = x1[x];
+                            var t = tx[x];
+                            var p = row[x];
+                            // ตำแหน่งในตาราง = ค่าเทียบพื้นกระดาษ × (LutSize - 1)
+                            var ir = Index((p & 0xFF) * (rowR[a] + (rowR[b] - rowR[a]) * t));
+                            var ig = Index(((p >> 8) & 0xFF) * (rowG[a] + (rowG[b] - rowG[a]) * t));
+                            var ib = Index(((p >> 16) & 0xFF) * (rowB[a] + (rowB[b] - rowB[a]) * t));
+                            if (gray)
+                            {
+                                uint l = lut[(ir * 77 + ig * 150 + ib * 29) >> 8];
+                                row[x] = 0xFF000000u | (l << 16) | (l << 8) | l;
+                            }
+                            else
+                            {
+                                row[x] = 0xFF000000u | ((uint)lut[ib] << 16) | ((uint)lut[ig] << 8) | lut[ir];
+                            }
+                        }
+                    }
+                });
+            }
+            finally
+            {
+                bitmap.UnlockPixels();
+            }
+        }
+
+        private static int Index(float v) => v >= LutSize - 1 ? LutSize - 1 : (int)v;
+
+        /// <summary>ตารางค่า: ค่าเทียบพื้นกระดาษ (0..1 แบ่ง <see cref="LutSize"/> ช่อง) → ค่าพิกเซล 0..255</summary>
+        private static byte[] BuildLut(PhotoFilter filter)
+        {
+            var lut = new byte[LutSize];
+            for (var i = 0; i < LutSize; i++)
+            {
+                var v = i / (float)(LutSize - 1);
+                float o;
+                if (filter == PhotoFilter.BlackWhite)
+                {
+                    // threshold แบบขอบนุ่ม (ตัวอักษรไม่หยัก)
+                    var k = Math.Clamp((v - 0.66f) / 0.16f, 0f, 1f);
+                    o = k * k * (3f - 2f * k);
+                }
+                else
+                {
+                    // ยืดช่วงค่า: ≤ 0.15 → ดำ, ≥ 0.9 (พื้นกระดาษ) → ขาว, gamma เล็กน้อยให้ตัวอักษรเข้มขึ้น
+                    o = MathF.Pow(Math.Clamp((v - 0.15f) / 0.75f, 0f, 1f), 1.25f);
+                }
+                lut[i] = (byte)Math.Round(o * 255f);
+            }
+            return lut;
+        }
+
+        /// <summary>max filter หรือ box blur รัศมี <paramref name="radius"/> แบบแยกแกน (ทำในที่)</summary>
+        private static void Separable(float[] data, int w, int h, int radius, bool max)
+        {
+            var temp = new float[data.Length];
+            Pass(data, temp, w, h, radius, max, horizontal: true);
+            Pass(temp, data, w, h, radius, max, horizontal: false);
+        }
+
+        private static void Pass(float[] src, float[] dst, int w, int h, int radius, bool max, bool horizontal)
+        {
+            int outer = horizontal ? h : w, inner = horizontal ? w : h;
+            for (var o = 0; o < outer; o++)
+            {
+                for (var i = 0; i < inner; i++)
+                {
+                    var acc = max ? float.MinValue : 0f;
+                    var count = 0;
+                    for (var k = Math.Max(0, i - radius); k <= Math.Min(inner - 1, i + radius); k++)
+                    {
+                        var v = horizontal ? src[o * w + k] : src[k * w + o];
+                        if (max)
+                            acc = Math.Max(acc, v);
+                        else
+                            acc += v;
+                        count++;
+                    }
+                    dst[horizontal ? o * w + i : i * w + o] = max ? acc : acc / count;
                 }
             }
         }

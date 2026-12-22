@@ -8,6 +8,16 @@
         private const string AutoSaveToGalleryKey = "auto_save_to_gallery";
         private const string ShowZoomControlKey = "show_zoom_control";
         private const string ShowExposureControlKey = "show_exposure_control";
+        private const string PhotoFilterKey = "photo_filter";
+
+        /// <summary>ฟิลเตอร์ที่เลือกล่าสุดในหน้าแก้ไขรูป — ใช้เป็นค่าเริ่มต้นของรูปถัดไป (ถ่ายเอกสารหลายแผ่นต่อกัน)</summary>
+        public static PhotoFilter LastPhotoFilter
+        {
+            get => Enum.IsDefined(typeof(PhotoFilter), Preferences.Default.Get(PhotoFilterKey, 0))
+                ? (PhotoFilter)Preferences.Default.Get(PhotoFilterKey, 0)
+                : PhotoFilter.None;
+            set => Preferences.Default.Set(PhotoFilterKey, (int)value);
+        }
 
         /// <summary>แสดงแถบซูมบนหน้ากล้อง (ถ่ายรูป/สแกน) — เปิด/ปิดจากปุ่มเมนูบนหน้ากล้อง</summary>
         public static bool ShowZoomControl
@@ -44,7 +54,7 @@
         }
 
         /// <summary>
-        /// เปิดหน้าแก้ไขรูป (หมุน/ครอบตัด) หลังถ่ายทุกครั้ง — ใช้ทั้งการถ่ายจากหน้าแรกและจากแอพอื่นที่เรียกผ่าน Intent
+        /// เปิดหน้าแก้ไขรูป (หมุน/ครอบตัด/ฟิลเตอร์เอกสาร) หลังถ่ายทุกครั้ง — ใช้ทั้งการถ่ายจากหน้าแรกและจากแอพอื่นที่เรียกผ่าน Intent
         /// (เมื่อแอพที่เรียกส่ง REVIEW = false จะไม่มีขั้นตรวจ/แก้ไขรูป)
         /// </summary>
         public static bool EditAfterCapture

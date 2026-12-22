@@ -13,8 +13,18 @@ namespace Caminco.Services
         /// <summary>โฟลเดอร์รูปชั่วคราว (cache/photos) — ระบบลบเองได้เมื่อพื้นที่เหลือน้อย</summary>
         public static string TempDirectory => Path.Combine(FileSystem.CacheDirectory, Folder);
 
+        /// <summary>ด้านยาวของภาพตัวอย่างในหน้าตรวจ/แก้ไขรูป</summary>
+        private const int EditPreviewSize = 1600;
+
         /// <summary>หมุนให้ตั้งตรง ย่อขนาด แล้วเขียนเป็นไฟล์ JPEG (ทำงานบน thread แยก)</summary>
-        public static Task<PhotoResult> SaveAsync(CapturedPhoto photo, PhotoRequest request)
+        public static Task<PhotoResult> SaveAsync(CapturedPhoto photo, PhotoRequest request) => StartSave(photo, request).Save;
+
+        /// <summary>
+        /// เริ่มบันทึกรูป (หมุน/ย่อ/เขียน JPEG ~1 วินาทีสำหรับ 12MP) บน thread แยก — คืน path ทันที
+        /// หน้าถ่ายรูปแสดงภาพตัวอย่างจาก <see cref="SeedEditPreviewAsync"/> ไปก่อนระหว่างที่ไฟล์ยังเขียนไม่เสร็จ
+        /// <paramref name="startAfter"/> = เริ่มงานหนักหลังงานนี้เสร็จ (ไม่แย่ง CPU กับการทำภาพตัวอย่างที่ผู้ใช้รอดูอยู่)
+        /// </summary>
+        public static (string Path, Task<PhotoResult> Save) StartSave(CapturedPhoto photo, PhotoRequest request, Task? startAfter = null)
         {
             CleanupTemp();
             var directory = request.SaveHistory ? HistoryDirectory : TempDirectory;
@@ -23,8 +33,10 @@ namespace Caminco.Services
             var quality = Math.Clamp(request.Quality, 1, 100);
             var maxSize = Math.Max(0, request.MaxSize);
 
-            return Task.Run(() =>
+            var save = Task.Run(async () =>
             {
+                if (startAfter != null)
+                    await startAfter.ConfigureAwait(false);
 #if ANDROID
                 var (width, height) = Platforms.Android.PhotoProcessor.Process(photo.Jpeg, photo.RotationDegrees, maxSize, quality, path);
                 return new PhotoResult(path, width, height);
@@ -33,17 +45,39 @@ namespace Caminco.Services
                 return new PhotoResult(path, 0, 0);
 #endif
             });
+            return (path, save);
         }
 
-        /// <summary>ภาพตัวอย่างสำหรับหน้าแก้ไข (หมุนแล้ว ย่อให้พอดีจอ) — คืน path และขนาด</summary>
-        public static Task<PhotoResult> CreateEditPreviewAsync(string sourcePath, int rotation)
+        /// <summary>
+        /// เตรียมภาพตัวอย่างของรูปที่จะบันทึกที่ <paramref name="path"/> จาก JPEG ในหน่วยความจำ (ไม่ต้องรอไฟล์)
+        /// — ถอดแบบย่อ ~100ms แทนการรอบันทึกภาพเต็ม
+        /// </summary>
+        public static Task SeedEditPreviewAsync(CapturedPhoto photo, string path) => Task.Run(() =>
+        {
+#if ANDROID
+            Platforms.Android.PhotoProcessor.SeedPreview(photo.Jpeg, photo.RotationDegrees, path, EditPreviewSize);
+#endif
+        });
+
+        /// <summary>มีภาพตัวอย่างของ <paramref name="path"/> ในหน่วยความจำแล้ว (สร้างภาพตัวอย่างได้โดยไม่ต้องอ่านไฟล์)</summary>
+        public static bool HasEditPreview(string path)
+        {
+#if ANDROID
+            return Platforms.Android.PhotoProcessor.HasPreview(path, EditPreviewSize);
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>ภาพตัวอย่างสำหรับหน้าแก้ไข (หมุน + ฟิลเตอร์ ย่อให้พอดีจอ) — คืน path และขนาด</summary>
+        public static Task<PhotoResult> CreateEditPreviewAsync(string sourcePath, int rotation, PhotoFilter filter)
         {
             Directory.CreateDirectory(TempDirectory);
             var path = Path.Combine(TempDirectory, $"preview_{Guid.NewGuid():N}.jpg");
             return Task.Run(() =>
             {
 #if ANDROID
-                var (w, h) = Platforms.Android.PhotoProcessor.Edit(sourcePath, rotation, null, 85, path, maxSize: 1600);
+                var (w, h) = Platforms.Android.PhotoProcessor.EditPreview(sourcePath, rotation, filter, EditPreviewSize, quality: 85, path);
                 return new PhotoResult(path, w, h);
 #else
                 File.Copy(sourcePath, path, true);
@@ -53,10 +87,22 @@ namespace Caminco.Services
         }
 
         /// <summary>
-        /// ใช้การแก้ไขกับรูปต้นฉบับ (หมุน + ครอบตัด) เขียนเป็นไฟล์ใหม่ในโฟลเดอร์เดียวกัน แล้วลบไฟล์เดิม
+        /// คืนหน่วยความจำของภาพตัวอย่างของรูป <paramref name="path"/> (ทำบน thread แยก — อาจรอภาพตัวอย่างที่กำลังสร้างอยู่)
+        /// ไม่ล้างถ้าภาพในหน่วยความจำเป็นของรูปอื่นแล้ว (ถ่ายใหม่เร็วกว่าที่งานนี้ได้ทำ)
+        /// </summary>
+        public static void ReleaseEditPreview(string? path)
+        {
+#if ANDROID
+            if (path != null)
+                Task.Run(() => Platforms.Android.PhotoProcessor.ReleasePreviewCache(path));
+#endif
+        }
+
+        /// <summary>
+        /// ใช้การแก้ไขกับรูปต้นฉบับ (หมุน + ครอบตัด + ฟิลเตอร์) เขียนเป็นไฟล์ใหม่ในโฟลเดอร์เดียวกัน แล้วลบไฟล์เดิม
         /// <paramref name="crop"/> = สัดส่วน 0..1 ของรูปที่หมุนแล้ว (null = ไม่ครอบตัด)
         /// </summary>
-        public static Task<PhotoResult> ApplyEditAsync(PhotoResult source, int rotation, Microsoft.Maui.Graphics.RectF? crop, int quality)
+        public static Task<PhotoResult> ApplyEditAsync(PhotoResult source, int rotation, Microsoft.Maui.Graphics.RectF? crop, PhotoFilter filter, int quality)
         {
             var directory = Path.GetDirectoryName(source.FilePath)!;
             var path = Path.Combine(directory, $"IMG_{DateTime.Now:yyyyMMdd_HHmmss_fff}_edit.jpg");
@@ -64,7 +110,7 @@ namespace Caminco.Services
             {
 #if ANDROID
                 var androidCrop = crop is { } c ? new Android.Graphics.RectF(c.Left, c.Top, c.Right, c.Bottom) : null;
-                var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path);
+                var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path, filter);
 #else
                 File.Copy(source.FilePath, path, true);
                 var (w, h) = (source.Width, source.Height);
