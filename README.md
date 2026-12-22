@@ -31,6 +31,7 @@ dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (sign
 
   The filter estimates the paper color from a ~96 px copy of the photo and divides it out, so it is meant for documents; on ordinary photos dark areas get grainy. It runs on all CPU cores (about 0.2 s for a 12 MP photo, measured on a Galaxy A23 debug build). Edits are applied once, from the original file, when the user finishes.
 - **Zoom:** in the review/editor, pinch or double-tap (2.5x at the tapped point, double-tap again to go back), up to 5x; drag with one finger to pan. The crop frame follows the zoomed image, so it can be placed precisely. Zoom stays when the filter changes and resets on rotate / เริ่มใหม่. Works with the editor off too (zoom only, no crop frame).
+- **PDF from several photos:** in multiple mode, the set's review has a "PDF" button next to "ใช้ n รูป". It applies each photo's edits (rotate/crop/filter), then puts the photos in one PDF in shooting order: one photo per page, A4 portrait or landscape to match the photo, scaled to fit with a ~8 mm margin. The JPEGs are embedded as they are (no re-encoding, no quality loss, file size ≈ the photos' total; 3 × 12 MP photos ≈ 5.5 MB) and the photo files are deleted afterwards, so the history gets one PDF item (first-page thumbnail, เปิด / แชร์ / บันทึก). เปิด opens it in the device's PDF app, บันทึก copies it to `Download/Caminco`. PDFs are not written to the gallery. If creating the PDF fails, the photos are kept in the history instead.
 - **Full-screen viewer:** on the main page, tap the latest photo (expand icon in the corner) to open it full screen with the same zoom, plus ปิด / แชร์. Back first resets the zoom, then closes. To view an older photo, tap it in the history first.
 - **Memory on large sensors:** `อัตโนมัติ` resolution captures at most ~50 MP (~12 MP on low-RAM devices), so 100–200 MP sensors do not capture the full sensor. Every decode checks a budget (half of the RAM available now, at most a quarter of total RAM) and decodes smaller instead of running out of memory; if it still fails, the user sees "หน่วยความจำไม่พอ…" instead of a crash. The editor decodes only the cropped region (`BitmapRegionDecoder`), edits share the one-at-a-time save queue, and multiple mode keeps at most 2 unsaved photos in memory (the shutter waits briefly if the user shoots faster than photos save).
 
@@ -144,6 +145,7 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `EDIT` | bool | Turn the editor after capture (rotate/crop/filter) on or off for this request, whatever the "แก้ไขรูปหลังถ่าย" setting says. Omitted = the setting. No effect with `REVIEW = false` |
 | `MULTIPLE` | bool | Take several photos in a row and return them together (`Intent.EXTRA_ALLOW_MULTIPLE` also works). The user shoots without a review after each photo, then taps "เสร็จ" to review the set: delete or edit single photos, pick one filter for all. Ignored when `output` is given (a single Uri can hold only one photo) |
 | `MAX_PHOTOS` | int | Most photos per set with `MULTIPLE` (default `20`, at most `100`). When reached, the review opens by itself |
+| `OUTPUT_FORMAT` | string | `JPEG` (default) or `PDF` (case-insensitive): return one PDF file with one photo per page (A4) instead of JPEGs. Works with or without `MULTIPLE`, and `MULTIPLE` also works with `output` here (the PDF is one file) |
 
 **Result**: `RESULT_OK`
 
@@ -161,6 +163,14 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `PHOTO_FILTERS` | string[], per photo (a single photo's filter can differ from the set's) |
 
 The single-photo fields (`data`, `PHOTO_URI`, `PHOTO_WIDTH`, …) describe the first photo, so callers that don't know about `MULTIPLE` keep working.
+
+With `OUTPUT_FORMAT = PDF` the result has no `PHOTO_*` extras (the photos are inside the PDF):
+
+| | Description |
+|---|---|
+| `data` (`intent.data`) | `content://` Uri of the PDF (type `application/pdf`, temporary read grant, same Uri in `ClipData`), or the `output` Uri if one was given |
+| `PDF_URI` | string, same as `data` |
+| `PDF_PAGE_COUNT` | int, number of pages (= photos) |
 
 If the user closes the screen, denies camera permission, or saving fails, you get `RESULT_CANCELED`.
 
@@ -195,6 +205,20 @@ batchLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
     putExtra("FILTER", "DOCUMENT")
 })
 
+// 2b) Several photos as one PDF
+private val pdfLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    if (r.resultCode == Activity.RESULT_OK) {
+        val uri = r.data?.data ?: return@registerForActivityResult
+        val pages = r.data?.getIntExtra("PDF_PAGE_COUNT", 0)
+        contentResolver.openInputStream(uri)?.use { /* read the PDF */ }
+    }
+}
+pdfLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
+    putExtra("MULTIPLE", true)
+    putExtra("OUTPUT_FORMAT", "PDF")
+    putExtra("FILTER", "DOCUMENT")
+})
+
 // 3) Standard TakePicture: the caller prepares the Uri itself
 private val takePicture = registerForActivityResult(object : ActivityResultContracts.TakePicture() {
     override fun createIntent(context: Context, input: Uri) =
@@ -216,6 +240,7 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --es PROMPT_MESSAGE "test" --
 adb shell am start -a th.co.inisis.caminco.CAPTURE --es FILTER BLACK_WHITE --ez REVIEW false
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_PHOTOS 5
 adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NONE
+adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPUT_FORMAT PDF --es FILTER GRAYSCALE
 ```
 
 ## Settings (menu ⋮ → ตั้งค่า)
@@ -236,6 +261,7 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NO
 | `Controls/SdCamera.cs` + `Platforms/Android/SdCameraHandler.cs` | CameraX camera: preview + full-resolution capture, picks the main lens, zoom/exposure, tap to focus (from SDA's `SdDocumentCamera`). The photo page captures without a new focus pass (continuous AF is already running; forcing AF added ~2 s) |
 | `Views/PhotoPage.cs` | Photo screen: shutter, flash, single/multiple mode, review/editor (rotate, crop, filter), the set's review in multiple mode |
 | `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG (in the background, one at a time), editor previews (cached base image), thumbnails, document filters (lookup table + `Parallel.For` over locked pixels, needs `AllowUnsafeBlocks`), saves to gallery, writes to an `output` Uri |
+| `Services/PdfWriter.cs` | Writes the PDF: A4 pages, JPEGs embedded as is (`DCTDecode`), EXIF rotation applied with the page matrix. `PdfDocument` from Android was not used because it stores images losslessly (hundreds of MB for 20 pages) |
 | `Services/PhotoFilter.cs` | Filter list, Thai display names, Intent values (`NONE` / `DOCUMENT` / `GRAYSCALE` / `BLACK_WHITE`) |
 | `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photos through FileProvider (`${applicationId}.photos`), with every Uri in `ClipData` |
 | `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery; tap the photo to view it full screen), history |
@@ -246,7 +272,7 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez EDIT true --es FILTER NO
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |
 | `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move), and pinch / double-tap zoom and pan of the image under it (also used by the viewer with the crop frame off) |
 | `Services/DeviceMemory.cs` | Low-RAM detection, the `อัตโนมัติ` capture limit, and the memory budget for decoding photos |
-| `Services/ScanHistory.cs` | Stores scan and photo history in Preferences (last 100 items; photo files are deleted when they drop out of history) |
+| `Services/ScanHistory.cs` | Stores scan, photo and PDF history in Preferences (last 100 items; photo/PDF files are deleted when they drop out of history) |
 
 `App.CreateWindow` checks which activity created the window: `ScanIntentActivity` → a window containing only `ScanPage`, `PhotoIntentActivity` → a window containing only `PhotoPage`;
 `MainActivity` → the main page. Requests from other apps open in the caller's task and do not bring up this app's main page.

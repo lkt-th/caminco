@@ -28,6 +28,8 @@ namespace Caminco.Platforms.Android
     ///   MULTIPLE            bool    ถ่ายหลายรูปต่อเนื่อง แล้วส่งกลับทีเดียว (รับ android.intent.extra.ALLOW_MULTIPLE ด้วย)
     ///                               ใช้ไม่ได้กับ output (Uri เดียว) — ส่ง output มาด้วยจะได้รูปเดียว
     ///   MAX_PHOTOS          int     จำนวนรูปสูงสุดเมื่อ MULTIPLE (ค่าเริ่มต้น 20, ไม่เกิน 100)
+    ///   OUTPUT_FORMAT       string  JPEG (ค่าเริ่มต้น) / PDF = รวมทุกรูปเป็น PDF ไฟล์เดียว หน้าละรูป ขนาด A4
+    ///                               ใช้กับ MULTIPLE ได้แม้ส่ง output มา (PDF เขียนลง output ไฟล์เดียว)
     ///
     /// ผลลัพธ์: RESULT_OK
     ///   data (Intent.getData)  content:// Uri ของรูป (อ่านได้ด้วยสิทธิ์ชั่วคราวที่แนบมา) — หรือ Uri ของ output ถ้าส่งมา
@@ -42,6 +44,11 @@ namespace Caminco.Platforms.Android
     ///   PHOTO_WIDTHS / PHOTO_HEIGHTS  int[]
     ///   PHOTO_FILTERS       string[]
     ///   data (extra)        Bitmap  รูปย่อ — เฉพาะ IMAGE_CAPTURE ที่ไม่ได้ส่ง output (ตามมาตรฐาน Android)
+    ///
+    /// ผลลัพธ์เมื่อ OUTPUT_FORMAT = PDF: RESULT_OK (ไม่มี PHOTO_* — รูปฝังอยู่ใน PDF แล้ว)
+    ///   data (Intent.getData)  content:// Uri ของ PDF (type application/pdf, ClipData มี Uri เดียวกัน) — หรือ Uri ของ output ถ้าส่งมา
+    ///   PDF_URI             string  Uri เดียวกับ data
+    ///   PDF_PAGE_COUNT      int     จำนวนหน้า (= จำนวนรูป)
     /// หรือ RESULT_CANCELED เมื่อผู้ใช้ปิด / ไม่ให้สิทธิ์กล้อง / บันทึกไม่สำเร็จ
     /// </summary>
     public static class PhotoIntentContract
@@ -59,6 +66,9 @@ namespace Caminco.Platforms.Android
         public const string ExtraEdit = "EDIT";
         public const string ExtraMultiple = "MULTIPLE";
         public const string ExtraMaxPhotos = "MAX_PHOTOS";
+        public const string ExtraOutputFormat = "OUTPUT_FORMAT";
+        public const string ExtraPdfUri = "PDF_URI";
+        public const string ExtraPdfPageCount = "PDF_PAGE_COUNT";
 
         public const string ExtraPhotoUri = "PHOTO_URI";
         public const string ExtraPhotoWidth = "PHOTO_WIDTH";
@@ -76,10 +86,10 @@ namespace Caminco.Platforms.Android
 
         public static PhotoRequest ParseRequest(Intent? intent)
         {
-            // output เป็น Uri เดียว — ส่งหลายรูปกลับทางนั้นไม่ได้
+            // output เป็น Uri เดียว — ส่งหลายรูปกลับทางนั้นไม่ได้ (ยกเว้น PDF ซึ่งเป็นไฟล์เดียวอยู่แล้ว)
             var multiple = intent != null
                 && (intent.GetBooleanExtra(ExtraMultiple, false) || intent.GetBooleanExtra(Intent.ExtraAllowMultiple, false))
-                && GetOutputUri(intent) == null;
+                && (GetOutputUri(intent) == null || IsPdf(intent));
             return ParseRequest(intent, multiple
                 ? Math.Clamp(intent!.GetIntExtra(ExtraMaxPhotos, PhotoRequest.DefaultMaxPhotos), 1, PhotoRequest.MaxPhotosLimit)
                 : 1);
@@ -97,7 +107,11 @@ namespace Caminco.Platforms.Android
             Filter = PhotoFilters.ParseExtraValue(intent?.GetStringExtra(ExtraFilter)),
             // ไม่ส่งมา = null (ใช้ค่าในหน้าตั้งค่า) — GetBooleanExtra แยก "ไม่ส่ง" กับ false ไม่ได้ จึงเช็ก HasExtra ก่อน
             Edit = intent?.HasExtra(ExtraEdit) == true ? intent.GetBooleanExtra(ExtraEdit, false) : null,
+            OutputPdf = IsPdf(intent),
         };
+
+        private static bool IsPdf(Intent? intent)
+            => string.Equals(intent?.GetStringExtra(ExtraOutputFormat)?.Trim(), "PDF", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Uri ปลายทางที่แอพที่เรียกเตรียมไว้ (MediaStore.EXTRA_OUTPUT) — null = ไม่ได้ส่งมา</summary>
         public static global::Android.Net.Uri? GetOutputUri(Intent? intent)

@@ -46,6 +46,13 @@ namespace Caminco.Services
         public PhotoFilter Filter { get; init; }
     }
 
+    /// <summary>ไฟล์ PDF ที่สร้างจากรูปถ่าย (หน้าละรูป ตามลำดับที่ถ่าย)</summary>
+    /// <param name="ThumbPath">รูปย่อของหน้าแรก (สำหรับประวัติ) — null = ไม่ได้สร้าง</param>
+    public sealed record PdfResult(string FilePath, int PageCount, string? ThumbPath)
+    {
+        public DateTime CreatedAt { get; init; } = DateTime.Now;
+    }
+
     /// <summary>ตัวเลือกของการถ่ายรูป 1 ครั้ง (จากหน้าแรกของแอพ หรือจาก Intent ของแอพอื่น)</summary>
     public sealed class PhotoRequest
     {
@@ -96,5 +103,8 @@ namespace Caminco.Services
         /// ไม่มีผลเมื่อ <see cref="Review"/> = false (ไม่มีขั้นตอนตรวจรูป)
         /// </summary>
         public bool? Edit { get; init; }
+
+        /// <summary>ส่งผลเป็นไฟล์ PDF ไฟล์เดียว (หน้าละรูป) แทนรูป JPEG — แอพอื่นขอด้วย OUTPUT_FORMAT = PDF</summary>
+        public bool OutputPdf { get; init; }
     }
 }

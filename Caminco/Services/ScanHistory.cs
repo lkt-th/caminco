@@ -7,30 +7,45 @@ namespace Caminco.Services
     public sealed class ScanHistoryItem
     {
         public const string PhotoFormat = "PHOTO";
+        public const string PdfFormat = "PDF";
 
         public string Value { get; set; } = "";
         public string Format { get; set; } = "";
         public DateTime ScannedAt { get; set; }
         /// <summary>แอพที่เรียกผ่าน Intent (ว่าง = ทำจากหน้าแรก)</summary>
         public string? Caller { get; set; }
-        /// <summary>ไฟล์รูป (เฉพาะรายการที่เป็นรูปถ่าย)</summary>
+        /// <summary>ไฟล์รูป (รายการที่เป็นรูปถ่าย) หรือรูปย่อหน้าแรก (รายการที่เป็น PDF — อาจว่าง)</summary>
         public string? PhotoPath { get; set; }
+        /// <summary>ไฟล์ PDF (เฉพาะรายการที่เป็น PDF)</summary>
+        public string? PdfPath { get; set; }
 
         [JsonIgnore]
-        public bool IsPhoto => !string.IsNullOrEmpty(PhotoPath);
+        public bool IsPdf => !string.IsNullOrEmpty(PdfPath);
 
         [JsonIgnore]
-        public bool IsText => !IsPhoto;
+        public bool IsPhoto => !IsPdf && !string.IsNullOrEmpty(PhotoPath);
+
+        [JsonIgnore]
+        public bool IsText => !IsPhoto && !IsPdf;
+
+        /// <summary>PDF ที่มีรูปย่อหน้าแรก</summary>
+        [JsonIgnore]
+        public bool HasPdfThumb => IsPdf && !string.IsNullOrEmpty(PhotoPath);
+
+        /// <summary>PDF ที่ไม่มีรูปย่อ (แสดงไอคอนแทน)</summary>
+        [JsonIgnore]
+        public bool IsPdfWithoutThumb => IsPdf && string.IsNullOrEmpty(PhotoPath);
 
         /// <summary>ข้อความเป็นลิงก์ http/https (เปิดในเบราว์เซอร์ได้)</summary>
         [JsonIgnore]
-        public bool IsLink => !IsPhoto
+        public bool IsLink => IsText
             && Uri.TryCreate(Value, UriKind.Absolute, out var uri)
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
         /// <summary>ไอคอน (Material Icons Round) ตามชนิดของรายการ</summary>
         [JsonIgnore]
-        public string IconGlyph => IsPhoto ? "\ue412"          // photo_camera
+        public string IconGlyph => IsPdf ? "\ue415"            // picture_as_pdf
+            : IsPhoto ? "\ue412"                                // photo_camera
             : Format == BarcodeFormatMap.ManualFormat ? "\ue312" // keyboard
             : IsLink ? "\ue157"                                  // link
             : Is2D(Format) ? "\ue00a"                            // qr_code_2
@@ -62,7 +77,14 @@ namespace Caminco.Services
 
         /// <summary>เทียบว่าเป็นรายการเดียวกัน (รายการถูกโหลดใหม่จาก Preferences ทุกครั้ง จึงเทียบ reference ไม่ได้)</summary>
         public bool SameAs(ScanHistoryItem other)
-            => ScannedAt == other.ScannedAt && Value == other.Value && Format == other.Format && PhotoPath == other.PhotoPath;
+            => ScannedAt == other.ScannedAt && Value == other.Value && Format == other.Format && PhotoPath == other.PhotoPath && PdfPath == other.PdfPath;
+
+        /// <summary>ลบไฟล์ของรายการนี้ (รูป / PDF และรูปย่อ)</summary>
+        internal void DeleteFiles()
+        {
+            PhotoStore.Delete(PhotoPath);
+            PhotoStore.Delete(PdfPath);
+        }
 
         private static readonly System.Globalization.CultureInfo ThaiCulture = CreateThaiCulture();
 
@@ -79,6 +101,7 @@ namespace Caminco.Services
         private static string DisplayFormat(string format) => format switch
         {
             PhotoFormat => "รูปถ่าย",
+            PdfFormat => "PDF",
             BarcodeFormatMap.ManualFormat => "ป้อนเอง",
             "QR_CODE" => "QR Code",
             "MICRO_QR_CODE" => "Micro QR",
@@ -148,6 +171,16 @@ namespace Caminco.Services
             PhotoPath = photo.FilePath
         });
 
+        public static void AddPdf(PdfResult pdf, string? caller = null) => Add(new ScanHistoryItem
+        {
+            Value = $"PDF {pdf.PageCount} หน้า",
+            Format = ScanHistoryItem.PdfFormat,
+            ScannedAt = pdf.CreatedAt,
+            Caller = caller,
+            PhotoPath = pdf.ThumbPath,
+            PdfPath = pdf.FilePath
+        });
+
         private static void Add(ScanHistoryItem item)
         {
             lock (Gate)
@@ -157,7 +190,7 @@ namespace Caminco.Services
                 if (items.Count > MaxItems)
                 {
                     foreach (var removed in items.Skip(MaxItems))
-                        PhotoStore.Delete(removed.PhotoPath);
+                        removed.DeleteFiles();
                     items.RemoveRange(MaxItems, items.Count - MaxItems);
                 }
                 Save(items);
@@ -174,7 +207,7 @@ namespace Caminco.Services
                 var index = items.FindIndex(i => i.SameAs(item));
                 if (index < 0)
                     return;
-                PhotoStore.Delete(items[index].PhotoPath);
+                items[index].DeleteFiles();
                 items.RemoveAt(index);
                 Save(items);
             }
@@ -186,7 +219,7 @@ namespace Caminco.Services
             lock (Gate)
             {
                 foreach (var item in Load())
-                    PhotoStore.Delete(item.PhotoPath);
+                    item.DeleteFiles();
                 Preferences.Default.Remove(Key);
             }
             Changed?.Invoke(null, EventArgs.Empty);

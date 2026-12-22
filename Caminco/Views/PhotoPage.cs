@@ -21,6 +21,12 @@ namespace Caminco.Views
 
         public event EventHandler<IReadOnlyList<PhotoResult>?>? Completed;
 
+        /// <summary>
+        /// ผู้ใช้กด "PDF" ในหน้ารวมรูป — รูปที่ส่งใน <see cref="Completed"/> ให้รวมเป็น PDF ไฟล์เดียว (ตามลำดับ)
+        /// อ่านได้ตอน <see cref="Completed"/> (หน้านี้ไม่สร้าง PDF เอง)
+        /// </summary>
+        public bool PdfRequested { get; private set; }
+
         private readonly PhotoRequest request;
         private readonly bool editEnabled;
         private readonly Grid cameraHost;
@@ -68,6 +74,7 @@ namespace Caminco.Views
         private readonly Label batchTitle;
         private readonly Button batchMoreButton;
         private readonly Button batchUseButton;
+        private readonly Button batchPdfButton;
         private readonly Dictionary<PhotoFilter, Button> batchFilterButtons = [];
 
         public PhotoPage(PhotoRequest request)
@@ -296,12 +303,31 @@ namespace Caminco.Views
                 ImageSource = new FontImageSource { FontFamily = "Material", Glyph = GlyphCheck, Color = Colors.White, Size = 22 },
                 Command = new Command(async () => await FinishBatchAsync())
             };
+            // "PDF": รวมทุกรูปเป็น PDF ไฟล์เดียว — เฉพาะจากหน้าแรกของแอพ (แอพอื่นขอ PDF ด้วย OUTPUT_FORMAT แทน)
+            batchPdfButton = new Button
+            {
+                Text = "PDF",
+                FontSize = 15,
+                TextColor = Colors.White,
+                Background = Colors.Transparent,
+                BorderColor = Colors.White,
+                BorderWidth = 1,
+                CornerRadius = 26,
+                HeightRequest = 52,
+                Padding = new Thickness(16, 0),
+                ImageSource = new FontImageSource { FontFamily = "Material", Glyph = "\ue415", Color = Colors.White, Size = 22 },
+                IsVisible = request.AllowModeSwitch && !request.OutputPdf,
+                Command = new Command(async () => await FinishBatchAsync(asPdf: true))
+            };
+            Grid.SetColumn(batchUseButton, 1);
             var batchBar = new Grid
             {
                 Padding = new Thickness(16, 12),
                 Margin = new Thickness(0, 0, 0, 30),
                 BackgroundColor = overlay,
-                Children = { batchUseButton }
+                ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+                ColumnSpacing = 12,
+                Children = { batchPdfButton, batchUseButton }
             };
             Grid.SetRow(batchBar, 3);
 
@@ -864,8 +890,9 @@ namespace Caminco.Views
             batchThumb.Source = count > 0 ? ThumbSource(batch[^1]) : null;
 
             batchTitle.Text = $"{count} รูป";
-            batchUseButton.Text = $"ใช้ {count} รูป";
+            batchUseButton.Text = request.OutputPdf ? $"สร้าง PDF {count} หน้า" : $"ใช้ {count} รูป";
             batchUseButton.IsEnabled = count > 0;
+            batchPdfButton.IsEnabled = count > 0;
             batchMoreButton.IsEnabled = !BatchFull;
 
             batchGrid.Children.Clear();
@@ -1051,10 +1078,11 @@ namespace Caminco.Views
         /// "ใช้ n รูป": รอให้ทุกรูปบันทึกเสร็จ ใส่การแก้ไขของแต่ละรูป (จากต้นฉบับ) แล้วส่งทั้งชุดตามลำดับที่ถ่าย
         /// ล้มเหลวกลางทาง: รูปที่ทำเสร็จแล้วจำผลไว้ กดใหม่จะไม่ทำซ้ำ
         /// </summary>
-        private async Task FinishBatchAsync()
+        private async Task FinishBatchAsync(bool asPdf = false)
         {
             if (batch.Count == 0 || busyLayer.IsVisible || completed)
                 return;
+            PdfRequested = asPdf;
             busyLayer.IsVisible = true;
             try
             {

@@ -255,6 +255,67 @@ namespace Caminco.Services
             }
         }
 
+        /// <summary>
+        /// สร้าง PDF จากรูป (หน้าละรูป ตามลำดับ) แล้วลบไฟล์รูป — หน้ากระดาษ A4 ดู <see cref="PdfWriter"/>
+        /// <paramref name="saveHistory"/> = เก็บในโฟลเดอร์ประวัติ พร้อมรูปย่อหน้าแรก / false = ไฟล์ชั่วคราวใน cache
+        /// </summary>
+        public static Task<PdfResult> CreatePdfAsync(IReadOnlyList<PhotoResult> photos, bool saveHistory) => Task.Run(() =>
+        {
+            if (photos.Count == 0)
+                throw new ArgumentException("ไม่มีรูปสำหรับสร้าง PDF", nameof(photos));
+            var directory = saveHistory ? HistoryDirectory : TempDirectory;
+            Directory.CreateDirectory(directory);
+
+            var stamp = DateTime.Now;
+            var name = $"Caminco_{stamp:yyyyMMdd_HHmmss}";
+            var path = Path.Combine(directory, name + ".pdf");
+            for (var n = 2; File.Exists(path); n++)
+                path = Path.Combine(directory, $"{name}_{n}.pdf");
+
+#if ANDROID
+            var pages = photos.Select(p => new PdfWriter.Page(p.FilePath, Platforms.Android.PhotoProcessor.ExifRotation(p.FilePath))).ToList();
+#else
+            var pages = photos.Select(p => new PdfWriter.Page(p.FilePath, 0)).ToList();
+#endif
+            PdfWriter.Write(pages, path);
+
+            string? thumb = null;
+            if (saveHistory)
+            {
+                try
+                {
+                    thumb = Path.ChangeExtension(path, ".jpg");
+#if ANDROID
+                    Platforms.Android.PhotoProcessor.SaveThumbnail(photos[0].FilePath, thumb, 720);
+#else
+                    File.Copy(photos[0].FilePath, thumb, true);
+#endif
+                }
+                catch (Exception ex)
+                {
+                    // ไม่มีรูปย่อ = แสดงไอคอนแทน ไม่ต้องล้มทั้ง PDF
+                    System.Diagnostics.Debug.WriteLine($"pdf thumbnail failed: {ex}");
+                    Delete(thumb);
+                    thumb = null;
+                }
+            }
+
+            // ฝังใน PDF แล้ว ไม่ต้องเก็บรูปแยก
+            foreach (var photo in photos)
+                Delete(photo.FilePath);
+            return new PdfResult(path, photos.Count, thumb) { CreatedAt = stamp };
+        });
+
+        /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco ของเครื่อง</summary>
+        public static Task SaveToDownloadsAsync(string path)
+        {
+#if ANDROID
+            return Platforms.Android.PhotoProcessor.SaveToDownloadsAsync(path);
+#else
+            return Task.CompletedTask;
+#endif
+        }
+
         /// <summary>บันทึกลงคลังภาพของเครื่อง (Pictures/Caminco)</summary>
         public static Task SaveToGalleryAsync(string path)
         {

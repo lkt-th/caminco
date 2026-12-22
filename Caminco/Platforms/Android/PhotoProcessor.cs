@@ -582,7 +582,7 @@ namespace Caminco.Platforms.Android
         }
 
         /// <summary>องศาจาก EXIF orientation (0 ถ้าไม่มี/อ่านไม่ได้)</summary>
-        private static int ExifRotation(string path)
+        internal static int ExifRotation(string path)
         {
             try
             {
@@ -642,6 +642,49 @@ namespace Caminco.Platforms.Android
             await using (output)
             await using (var input = File.OpenRead(path))
                 await input.CopyToAsync(output);
+        }
+
+        /// <summary>รูปย่อตั้งตรง (หมุนตาม EXIF) เป็นไฟล์ JPEG — ใช้เป็นภาพตัวอย่างหน้าแรกของ PDF ในประวัติ</summary>
+        public static void SaveThumbnail(string path, string outPath, int maxSize)
+        {
+            var thumbnail = CreateThumbnail(path, maxSize) ?? throw new InvalidOperationException("อ่านรูปไม่ได้");
+            var rotation = ExifRotation(path);
+            var output = thumbnail;
+            if (rotation != 0)
+            {
+                using var matrix = new Matrix();
+                matrix.PostRotate(rotation);
+                output = Bitmap.CreateBitmap(thumbnail, 0, 0, thumbnail.Width, thumbnail.Height, matrix, true)!;
+            }
+            try
+            {
+                using var stream = File.Create(outPath);
+                output.Compress(Bitmap.CompressFormat.Jpeg!, 85, stream);
+            }
+            finally
+            {
+                if (output != thumbnail)
+                    Release([output]);
+                Release([thumbnail]);
+            }
+        }
+
+        /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco ผ่าน MediaStore — ไม่ต้องขอสิทธิ์บน Android 10+</summary>
+        public static async Task SaveToDownloadsAsync(string path)
+        {
+            var resolver = global::Android.App.Application.Context.ContentResolver!;
+            var values = new ContentValues();
+            values.Put(MediaStore.IMediaColumns.DisplayName, System.IO.Path.GetFileName(path));
+            values.Put(MediaStore.IMediaColumns.MimeType, "application/pdf");
+            values.Put(MediaStore.IMediaColumns.RelativePath, "Download/Caminco");
+
+#pragma warning disable CA1416 // minSdk 29 = Android 10 มี MediaStore.Downloads แล้ว
+            var uri = resolver.Insert(MediaStore.Downloads.ExternalContentUri!, values)
+#pragma warning restore CA1416
+                ?? throw new IOException("บันทึกไฟล์ไม่สำเร็จ");
+            await using var output = resolver.OpenOutputStream(uri) ?? throw new IOException("บันทึกไฟล์ไม่สำเร็จ");
+            await using var input = File.OpenRead(path);
+            await input.CopyToAsync(output);
         }
 
         /// <summary>บันทึกลงคลังภาพของเครื่อง (Pictures/Caminco) ผ่าน MediaStore — ไม่ต้องขอสิทธิ์บน Android 10+ (นำมาจาก MediaSaver ของแอพ SDA)</summary>

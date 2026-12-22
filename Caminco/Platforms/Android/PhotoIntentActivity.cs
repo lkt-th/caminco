@@ -50,7 +50,7 @@ namespace Caminco.Platforms.Android
             try
             {
                 if (photos is { Count: > 0 })
-                    SetResult(Result.Ok, await BuildResultAsync(photos));
+                    SetResult(Result.Ok, Request.OutputPdf ? await BuildPdfResultAsync(photos) : await BuildResultAsync(photos));
                 else
                     SetResult(Result.Canceled);
             }
@@ -64,6 +64,33 @@ namespace Caminco.Platforms.Android
             }
 
             Finish();
+        }
+
+        /// <summary>OUTPUT_FORMAT = PDF: รวมทุกรูปเป็น PDF ไฟล์เดียว แล้วส่ง Uri ของ PDF กลับ</summary>
+        private async Task<Intent> BuildPdfResultAsync(IReadOnlyList<PhotoResult> photos)
+        {
+            var pdf = await PhotoStore.CreatePdfAsync(photos, Request.SaveHistory);
+            if (Request.SaveHistory)
+                ScanHistory.AddPdf(pdf, CallingPackage ?? "Intent");
+
+            global::Android.Net.Uri uri;
+            if (outputUri != null)
+            {
+                await PhotoProcessor.CopyToUriAsync(this, pdf.FilePath, outputUri);
+                if (!Request.SaveHistory)
+                    PhotoStore.Delete(pdf.FilePath);
+                uri = outputUri;
+            }
+            else
+                uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, PhotoIntentContract.Authority(this), new Java.IO.File(pdf.FilePath))!;
+
+            var data = new Intent(PhotoIntentContract.ActionCapture);
+            data.SetDataAndType(uri, "application/pdf");
+            data.ClipData = ClipData.NewRawUri("pdf", uri);
+            data.PutExtra(PhotoIntentContract.ExtraPdfUri, uri.ToString());
+            data.PutExtra(PhotoIntentContract.ExtraPdfPageCount, pdf.PageCount);
+            data.AddFlags(ActivityFlags.GrantReadUriPermission);
+            return data;
         }
 
         /// <summary>ข้อมูลของทุกรูป (ตามลำดับที่ถ่าย) — มีทั้งโหมดรูปเดียวและหลายรูป แอพที่เรียกอ่านแบบเดียวกันได้</summary>

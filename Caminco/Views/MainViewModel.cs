@@ -26,7 +26,7 @@ namespace Caminco.Views
         public ScanHistoryItem? LastResult
         {
             get => lastResult;
-            private set { lastResult = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasLastResult)); OnPropertyChanged(nameof(ShowWelcome)); OnPropertyChanged(nameof(LastResultIsLink)); OnPropertyChanged(nameof(LastResultIsPhoto)); OnPropertyChanged(nameof(LastResultIsText)); }
+            private set { lastResult = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasLastResult)); OnPropertyChanged(nameof(ShowWelcome)); OnPropertyChanged(nameof(LastResultIsLink)); OnPropertyChanged(nameof(LastResultIsPhoto)); OnPropertyChanged(nameof(LastResultIsText)); OnPropertyChanged(nameof(LastResultIsPdf)); }
         }
 
         public bool HasLastResult => LastResult != null;
@@ -38,7 +38,9 @@ namespace Caminco.Views
 
         public bool LastResultIsPhoto => LastResult?.IsPhoto == true;
 
-        public bool LastResultIsText => LastResult?.IsPhoto == false;
+        public bool LastResultIsText => LastResult?.IsText == true;
+
+        public bool LastResultIsPdf => LastResult?.IsPdf == true;
 
         public bool HasHistory => History.Count > 0;
 
@@ -54,6 +56,9 @@ namespace Caminco.Views
         public ICommand SharePhotoCommand { get; }
         public ICommand ViewPhotoCommand { get; }
         public ICommand SaveToGalleryCommand { get; }
+        public ICommand OpenPdfCommand { get; }
+        public ICommand SharePdfCommand { get; }
+        public ICommand SavePdfCommand { get; }
         public ICommand CopyCommand { get; }
         public ICommand ShareCommand { get; }
         public ICommand OpenLinkCommand { get; }
@@ -73,6 +78,9 @@ namespace Caminco.Views
             SharePhotoCommand = new Command<string>(async path => await SharePhotoAsync(path));
             ViewPhotoCommand = new Command<string>(async path => await ViewPhotoAsync(path));
             SaveToGalleryCommand = new Command<string>(async path => await SaveToGalleryAsync(path));
+            OpenPdfCommand = new Command<string>(async path => await OpenPdfAsync(path));
+            SharePdfCommand = new Command<string>(async path => await SharePdfAsync(path));
+            SavePdfCommand = new Command<string>(async path => await SavePdfAsync(path));
             CopyCommand = new Command<string>(async text => await CopyAsync(text));
             ShareCommand = new Command<string>(async text => await ShareAsync(text));
             OpenLinkCommand = new Command<string>(async text => await OpenLinkAsync(text));
@@ -153,7 +161,11 @@ namespace Caminco.Views
                 var photos = await tcs.Task;
                 await Host.Navigation.PopModalAsync(animated: true);
 
-                if (photos is { Count: > 0 })
+                if (photos is { Count: > 0 } && page.PdfRequested)
+                {
+                    await CreatePdfAsync(photos);
+                }
+                else if (photos is { Count: > 0 })
                 {
                     // ตามลำดับที่ถ่าย — รูปล่าสุดอยู่บนสุดของประวัติ
                     foreach (var photo in photos)
@@ -189,6 +201,81 @@ namespace Caminco.Views
             finally
             {
                 isScanning = false;
+            }
+        }
+
+        /// <summary>รวมรูปเป็น PDF (รูปถูกลบหลังฝังใน PDF แล้ว) แล้วเก็บในประวัติ</summary>
+        private async Task CreatePdfAsync(IReadOnlyList<PhotoResult> photos)
+        {
+            IsBusy = true;
+            try
+            {
+                var pdf = await PhotoStore.CreatePdfAsync(photos, saveHistory: true);
+                ScanHistory.AddPdf(pdf); // Changed -> Reload
+                LastResult = History.FirstOrDefault();
+                Toast.Show($"สร้าง PDF {pdf.PageCount} หน้าแล้ว");
+            }
+            catch (Exception ex)
+            {
+                // สร้างไม่สำเร็จ — เก็บรูปไว้ในประวัติแทน ไม่ให้รูปหาย
+                foreach (var photo in photos.Where(p => File.Exists(p.FilePath)))
+                    ScanHistory.AddPhoto(photo);
+                LastResult = History.FirstOrDefault();
+                await ShowErrorAsync(new InvalidOperationException($"สร้าง PDF ไม่สำเร็จ — เก็บเป็นรูปไว้ในประวัติแทน\n{ex.Message}", ex));
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        /// <summary>เปิด PDF ด้วยแอพอ่าน PDF ในเครื่อง</summary>
+        private async Task OpenPdfAsync(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return;
+            try
+            {
+                await Launcher.Default.OpenAsync(new OpenFileRequest("เปิด PDF", new ReadOnlyFile(path, "application/pdf")));
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(new InvalidOperationException("ไม่พบแอพสำหรับเปิด PDF — ลองกด \"แชร์\" หรือ \"บันทึก\" แทน", ex));
+            }
+        }
+
+        private async Task SharePdfAsync(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return;
+            try
+            {
+                await Share.Default.RequestAsync(new ShareFileRequest { Title = "แชร์ PDF", File = new ShareFile(path, "application/pdf") });
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco</summary>
+        private async Task SavePdfAsync(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path) || IsBusy)
+                return;
+            IsBusy = true;
+            try
+            {
+                await PhotoStore.SaveToDownloadsAsync(path);
+                Toast.Show("บันทึกลง Download/Caminco แล้ว");
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                IsBusy = false;
             }
         }
 
