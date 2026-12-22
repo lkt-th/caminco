@@ -16,6 +16,21 @@ dotnet run   --project Caminco/Caminco.csproj -f net11.0-android      # install 
 dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (signing must be set up first)
 ```
 
+## Taking photos
+
+- **รูปเดียว (single):** shoot → review (retake / ใช้รูปนี้). The review appears about 1.2 s after the shutter; the full image keeps saving in the background while the user looks at it.
+- **หลายรูป (multiple):** the shutter is ready again right away, and full images save in the background one at a time. A thumbnail and "เสร็จ (n)" replace the close button. "เสร็จ" opens the set: delete photos, pick one filter for all, tap a photo to rotate/crop/filter just that one, "ถ่ายเพิ่ม" to go back, "ใช้ n รูป" to finish. Back with photos taken asks before discarding them. At most 20 photos per set from the main page.
+- **Document filters** (shown when "แก้ไขรูปหลังถ่าย" is on):
+
+  | Filter | Result |
+  |---|---|
+  | ต้นฉบับ (`NONE`) | Unchanged |
+  | เอกสาร (`DOCUMENT`) | Removes shadows and uneven light, paper becomes white, text darker; ink and stamp colors stay |
+  | ขาวดำเทา (`GRAYSCALE`) | Same as เอกสาร, in gray |
+  | ขาว-ดำ (`BLACK_WHITE`) | Scanner/photocopy look with smooth text edges |
+
+  The filter estimates the paper color from a ~96 px copy of the photo and divides it out, so it is meant for documents; on ordinary photos dark areas get grainy. It runs on all CPU cores (about 0.2 s for a 12 MP photo, measured on a Galaxy A23 debug build). Edits are applied once, from the original file, when the user finishes.
+
 ## Using it from another app (Android Intent)
 
 | | |
@@ -202,8 +217,8 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_P
 
 | Setting | Effect |
 |---|---|
-| แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right, drag a crop frame, and pick a document filter (original, document, grayscale, black & white; the last choice is remembered). Edits are applied once, from the original file, when the user taps "ใช้รูปนี้". Applies to Intent callers too, unless they send `REVIEW = false` |
-| บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
+| แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right, drag a crop frame, and pick a document filter (original, document, grayscale, black & white; the last choice is remembered). In multiple mode the set's review gets the filter bar, and each photo opens in the same editor. Edits are applied once, from the original file, when the user taps "ใช้รูปนี้" / "ใช้ n รูป". Applies to Intent callers too, unless they send `REVIEW = false` |
+| บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้" / "ใช้ n รูป", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
 | ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default, ~12MP limit on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
 
 ## Project structure
@@ -213,10 +228,11 @@ adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --ei MAX_P
 | `Controls/SdBarcodeScanner.cs` | Full-screen camera with flash and manual-entry buttons (from SDA) |
 | `Controls/CameraStallWatchdog.cs` | Detects a stalled camera (from SDA, no longer depends on Shell) |
 | `Views/ScanPage.cs` | Scan screen, used both from the main page and from an Intent |
-| `Controls/SdCamera.cs` + `Platforms/Android/SdCameraHandler.cs` | CameraX camera: preview + full-resolution capture, picks the main lens, focuses before capture (from SDA's `SdDocumentCamera`) |
-| `Views/PhotoPage.cs` | Photo screen: shutter, flash, review/retake |
-| `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG, saves to gallery, writes to an `output` Uri |
-| `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photo through FileProvider (`${applicationId}.photos`) |
+| `Controls/SdCamera.cs` + `Platforms/Android/SdCameraHandler.cs` | CameraX camera: preview + full-resolution capture, picks the main lens, zoom/exposure, tap to focus (from SDA's `SdDocumentCamera`). The photo page captures without a new focus pass (continuous AF is already running; forcing AF added ~2 s) |
+| `Views/PhotoPage.cs` | Photo screen: shutter, flash, single/multiple mode, review/editor (rotate, crop, filter), the set's review in multiple mode |
+| `Services/PhotoStore.cs` + `Platforms/Android/PhotoProcessor.cs` | Rotates/scales and writes JPEG (in the background, one at a time), editor previews (cached base image), thumbnails, document filters (lookup table + `Parallel.For` over locked pixels, needs `AllowUnsafeBlocks`), saves to gallery, writes to an `output` Uri |
+| `Services/PhotoFilter.cs` | Filter list, Thai display names, Intent values (`NONE` / `DOCUMENT` / `GRAYSCALE` / `BLACK_WHITE`) |
+| `Platforms/Android/PhotoIntentActivity.cs` / `PhotoIntentContract.cs` | Receives photo Intents and returns the photos through FileProvider (`${applicationId}.photos`), with every Uri in `ClipData` |
 | `Views/MainPage.xaml` | Main page: scan / take-photo buttons, latest result (copy/share/open link, or share/save photo to gallery), history |
 | `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
 | `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |
