@@ -14,13 +14,18 @@ namespace Caminco.Views
         private readonly List<(PdfQuality Quality, Label Check)> qualityRows = [];
         private PdfPageSize pageSize = AppSettings.PdfPageSize;
         private PdfQuality quality = AppSettings.PdfQuality;
+        private readonly System.Collections.ObjectModel.ObservableCollection<PageThumb> pages = [];
         private bool closing;
 
         /// <summary>ตัวเลือกที่ผู้ใช้ยืนยัน — null = ยกเลิก</summary>
         public Task<PdfOptions?> Result => result.Task;
 
-        public PdfExportPage(ImageSource? firstPage, int pageCount)
+        /// <param name="pageImages">รูปของแต่ละหน้าตามลำดับเดิม (เรียงใหม่ได้ในหน้านี้ — ดู <see cref="PdfOptions.PageOrder"/>)</param>
+        public PdfExportPage(IReadOnlyList<ImageSource?> pageImages)
         {
+            for (var i = 0; i < pageImages.Count; i++)
+                pages.Add(new PageThumb(i, pageImages[i]) { Number = i + 1 });
+            var pageCount = pages.Count;
             var resources = Application.Current!.Resources;
             BackgroundColor = (Color)resources["PageBackground"];
             Shell.SetNavBarIsVisible(this, false);
@@ -50,29 +55,37 @@ namespace Caminco.Views
                 Children = { title, cancel }
             };
 
-            // ===== ตัวอย่างหน้าแรก =====
+            // ===== หน้าทั้งหมด (กดค้างแล้วลากเพื่อเรียงใหม่) =====
+            var pageStrip = new CollectionView
+            {
+                ItemsSource = pages,
+                ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Horizontal) { ItemSpacing = 10 },
+                CanReorderItems = pageCount > 1,
+                SelectionMode = SelectionMode.None,
+                HeightRequest = 150,
+                ItemTemplate = new DataTemplate(() => PageThumbView(resources))
+            };
+            pageStrip.ReorderCompleted += (_, _) => Renumber();
             var preview = new Border
             {
                 StrokeThickness = 0,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
                 BackgroundColor = (Color)resources["PhotoBackdrop"],
-                HeightRequest = 150,
-                Content = new Grid
+                Padding = new Thickness(10),
+                Content = pageStrip
+            };
+            var pagesHeader = new Grid
+            {
+                Margin = new Thickness(4, 8, 4, 0),
+                Children =
                 {
-                    Children =
+                    new Label { Text = $"หน้า ({pageCount})", Style = (Style)resources["Overline"] },
+                    new Label
                     {
-                        new Image { Source = firstPage, Aspect = Aspect.AspectFit, Margin = new Thickness(8) },
-                        new Border
-                        {
-                            StrokeThickness = 0,
-                            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 },
-                            BackgroundColor = Color.FromArgb("#80000000"),
-                            Padding = new Thickness(10, 4),
-                            Margin = new Thickness(8),
-                            HorizontalOptions = LayoutOptions.End,
-                            VerticalOptions = LayoutOptions.End,
-                            Content = new Label { Text = $"{pageCount} หน้า", TextColor = Colors.White, FontSize = 13 }
-                        }
+                        Text = pageCount > 1 ? "กดค้างแล้วลากเพื่อเรียงหน้า" : "",
+                        Style = (Style)resources["Caption"],
+                        HorizontalOptions = LayoutOptions.End,
+                        VerticalOptions = LayoutOptions.Center
                     }
                 }
             };
@@ -151,7 +164,10 @@ namespace Caminco.Views
                 Style = (Style)resources["PrimaryButton"],
                 HeightRequest = 52,
                 ImageSource = new FontImageSource { FontFamily = "Material", Glyph = "\ue415", Color = Colors.White, Size = 22 },
-                Command = new Command(async () => await CloseAsync(new PdfOptions(quality, pageSize, PhotoStore.SafeFileName(nameEntry.Text))))
+                Command = new Command(async () => await CloseAsync(new PdfOptions(quality, pageSize, PhotoStore.SafeFileName(nameEntry.Text))
+                {
+                    PageOrder = pages.Select(p => p.Index).ToList()
+                }))
             };
             var bottom = new Border
             {
@@ -170,7 +186,7 @@ namespace Caminco.Views
                     Spacing = 8,
                     Children =
                     {
-                        preview,
+                        pagesHeader, preview,
                         SectionHeader("ชื่อไฟล์"), nameCard,
                         SectionHeader("ขนาดกระดาษ"), sizeBar, sizeHint,
                         SectionHeader("ขนาดไฟล์"), Card(qualityList),
@@ -275,6 +291,73 @@ namespace Caminco.Views
         {
             _ = CloseAsync(null);
             return true;
+        }
+
+        /// <summary>เลขหน้า 1..n ตามตำแหน่งปัจจุบัน (หลังลากเรียง)</summary>
+        private void Renumber()
+        {
+            for (var i = 0; i < pages.Count; i++)
+                pages[i].Number = i + 1;
+        }
+
+        private static View PageThumbView(ResourceDictionary resources)
+        {
+            var image = new Image { Aspect = Aspect.AspectFill };
+            image.SetBinding(Image.SourceProperty, nameof(PageThumb.Source));
+            var number = new Label
+            {
+                FontSize = 14,
+                FontAttributes = FontAttributes.Bold,
+                TextColor = Colors.White,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center
+            };
+            number.SetBinding(Label.TextProperty, nameof(PageThumb.Number));
+            var badge = new Border
+            {
+                WidthRequest = 28,
+                HeightRequest = 28,
+                StrokeThickness = 2,
+                Stroke = Colors.White,
+                BackgroundColor = (Color)resources["Primary"],
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.Ellipse(),
+                HorizontalOptions = LayoutOptions.Start,
+                VerticalOptions = LayoutOptions.Start,
+                Margin = 5,
+                Content = number
+            };
+            return new Border
+            {
+                WidthRequest = 105,
+                HeightRequest = 140,
+                StrokeThickness = 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+                BackgroundColor = Colors.Black,
+                Content = new Grid { Children = { image, badge } }
+            };
+        }
+
+        /// <summary>หนึ่งหน้าใน PDF: ตำแหน่งเดิม + เลขหน้าปัจจุบัน</summary>
+        private sealed class PageThumb(int index, ImageSource? source) : System.ComponentModel.INotifyPropertyChanged
+        {
+            private int number;
+
+            public int Index { get; } = index;
+            public ImageSource? Source { get; } = source;
+
+            public int Number
+            {
+                get => number;
+                set
+                {
+                    if (number == value)
+                        return;
+                    number = value;
+                    PropertyChanged?.Invoke(this, new(nameof(Number)));
+                }
+            }
+
+            public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         }
 
         private static Border Card(View content) => new()

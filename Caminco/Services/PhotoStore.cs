@@ -259,7 +259,8 @@ namespace Caminco.Services
         /// สร้าง PDF จากรูป (หน้าละรูป ตามลำดับ) แล้วลบไฟล์รูป — หน้ากระดาษ A4 ดู <see cref="PdfWriter"/>
         /// <paramref name="saveHistory"/> = เก็บในโฟลเดอร์ประวัติ พร้อมรูปย่อหน้าแรก / false = ไฟล์ชั่วคราวใน cache
         /// </summary>
-        public static Task<PdfResult> CreatePdfAsync(IReadOnlyList<PhotoResult> photos, bool saveHistory, PdfOptions options) => Task.Run(() =>
+        /// <param name="keepPhotos">true = ไม่ลบไฟล์รูปหลังใส่ PDF (รูปจากประวัติ — ยังอยู่ในประวัติต่อ)</param>
+        public static Task<PdfResult> CreatePdfAsync(IReadOnlyList<PhotoResult> photos, bool saveHistory, PdfOptions options, bool keepPhotos = false) => Task.Run(() =>
         {
             var quality = options.Quality;
             if (photos.Count == 0)
@@ -328,8 +329,11 @@ namespace Caminco.Services
             }
 
             // ฝังใน PDF แล้ว ไม่ต้องเก็บรูปแยก
-            foreach (var photo in photos)
-                Delete(photo.FilePath);
+            if (!keepPhotos)
+            {
+                foreach (var photo in photos)
+                    Delete(photo.FilePath);
+            }
             return new PdfResult(path, photos.Count, thumb) { CreatedAt = stamp };
         });
 

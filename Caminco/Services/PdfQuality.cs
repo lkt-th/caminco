@@ -76,5 +76,15 @@ namespace Caminco.Services
     }
 
     /// <summary>ตัวเลือกตอนสร้าง PDF — <paramref name="FileName"/> ไม่มีนามสกุล (null = ตั้งชื่อตามเวลา)</summary>
-    public sealed record PdfOptions(PdfQuality Quality, PdfPageSize PageSize, string? FileName = null);
+    public sealed record PdfOptions(PdfQuality Quality, PdfPageSize PageSize, string? FileName = null)
+    {
+        /// <summary>
+        /// ลำดับหน้าที่ผู้ใช้เรียงใหม่ในหน้า Export: PageOrder[i] = ตำแหน่งเดิมของรูปที่เป็นหน้า i+1 — null = ตามลำดับเดิม
+        /// </summary>
+        public IReadOnlyList<int>? PageOrder { get; init; }
+
+        /// <summary>เรียง <paramref name="items"/> ตาม <see cref="PageOrder"/></summary>
+        public IReadOnlyList<T> Arrange<T>(IReadOnlyList<T> items) =>
+            PageOrder is { } order && order.Count == items.Count ? order.Select(i => items[i]).ToList() : items;
+    }
 }

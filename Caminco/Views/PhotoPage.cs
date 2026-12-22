@@ -162,8 +162,8 @@ namespace Caminco.Views
             };
 
             // สลับรูปเดียว / หลายรูป (เฉพาะเปิดจากหน้าแรกของแอพ ก่อนเริ่มถ่ายชุด)
-            singleModeButton = CreateChip("รูปเดียว", () => SetBatchMode(false));
-            batchModeButton = CreateChip("หลายรูป", () => SetBatchMode(true));
+            singleModeButton = CreateChip("รูปเดียว", () => SetBatchMode(false), "\ue410");  // photo
+            batchModeButton = CreateChip("หลายรูป", () => SetBatchMode(true), "\ue413");    // photo_library
             modeSwitch = new HorizontalStackLayout
             {
                 IsVisible = request.AllowModeSwitch && request.MaxPhotos > 1,
@@ -373,15 +373,18 @@ namespace Caminco.Views
         }
 
         /// <summary>ปุ่มตัวเลือกทรงแคปซูล (สีตาม <see cref="StyleChip"/>)</summary>
-        private static Button CreateChip(string text, Action action) => new()
+        /// <param name="glyph">ไอคอน Material หน้าข้อความ (null = ไม่มีไอคอน)</param>
+        private static Button CreateChip(string text, Action action, string? glyph = null) => new()
         {
             Text = text,
             FontSize = 13,
             HeightRequest = 36,
-            Padding = new Thickness(16, 0),
+            Padding = new Thickness(glyph == null ? 16 : 12, 0, 16, 0),
             CornerRadius = 18,
             BorderWidth = 1,
             TextColor = Colors.White,
+            ImageSource = glyph == null ? null : new FontImageSource { FontFamily = "Material", Glyph = glyph, Color = Colors.White, Size = 18 },
+            ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 6),
             Command = new Command(action)
         };
 
@@ -1085,7 +1088,7 @@ namespace Caminco.Views
                 if (choice != exportPdf)
                     return;
 
-                var page = new PdfExportPage(ThumbSource(batch[0]), batch.Count);
+                var page = new PdfExportPage(batch.Select(ThumbSource).ToList());
                 await Navigation.PushModalAsync(page, animated: true);
                 if (await page.Result is { } options)
                     await FinishBatchAsync(options);
@@ -1119,7 +1122,8 @@ namespace Caminco.Views
                     }
                     results.Add(item.Result);
                 }
-                Complete(results);
+                // ลำดับหน้าที่ผู้ใช้ลากเรียงในหน้า Export
+                Complete(pdf?.Arrange(results) ?? results);
             }
             catch (Exception ex)
             {

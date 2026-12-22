@@ -67,6 +67,7 @@ namespace Caminco.Views
         public ICommand DeleteHistoryCommand { get; }
         public ICommand AboutCommand { get; }
         public ICommand SettingsCommand { get; }
+        public ICommand ExportPdfCommand { get; }
 
         /// <summary>หน้าที่ใช้แสดง dialog / เปิดหน้าสแกน — ตั้งจาก MainPage</summary>
         public Page? Host { get; set; }
@@ -88,6 +89,7 @@ namespace Caminco.Views
             ClearHistoryCommand = new Command(async () => await ClearHistoryAsync());
             DeleteHistoryCommand = new Command<ScanHistoryItem>(DeleteHistory);
             AboutCommand = new Command(async () => await ShowAboutAsync());
+            ExportPdfCommand = new Command(async () => await ExportPdfFromHistoryAsync());
             SettingsCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new SettingsPage()); });
 
             ScanHistory.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(Reload);
@@ -205,15 +207,48 @@ namespace Caminco.Views
         }
 
         /// <summary>รวมรูปเป็น PDF (รูปถูกลบหลังฝังใน PDF แล้ว) แล้วเก็บในประวัติ</summary>
-        private async Task CreatePdfAsync(IReadOnlyList<PhotoResult> photos, PdfOptions options)
+        /// <summary>เมนู "Export เป็น PDF": เลือกรูปถ่ายในประวัติ → ตั้งค่า PDF → สร้าง (รูปเดิมยังอยู่ในประวัติ)</summary>
+        private async Task ExportPdfFromHistoryAsync()
+        {
+            // async void ผ่าน Command: exception ที่หลุดจะทำให้แอปเด้ง
+            try
+            {
+                if (Host == null || IsBusy || Host.Navigation.ModalStack.Count > 0)
+                    return;
+                var photos = History.Where(i => i.IsPhoto && File.Exists(i.PhotoPath)).ToList();
+                if (photos.Count == 0)
+                {
+                    await Host.DisplayAlertAsync("Export เป็น PDF", "ยังไม่มีรูปถ่ายในประวัติ — กด \"ถ่ายรูป\" ก่อน", "ตกลง");
+                    return;
+                }
+
+                var picker = new HistoryPhotoPickerPage(photos);
+                await Host.Navigation.PushModalAsync(picker, animated: true);
+                if (await picker.Result is not { } choice)
+                    return;
+                var pages = choice.Photos.Select(i => new PhotoResult(i.PhotoPath!, 0, 0)).ToList();
+                await CreatePdfAsync(pages, choice.Options, fromHistory: true);
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+        }
+
+        /// <param name="fromHistory">รูปมาจากประวัติ: ไม่ลบรูป และถ้าล้มเหลวไม่ต้องเพิ่มรูปกลับเข้าประวัติ</param>
+        private async Task CreatePdfAsync(IReadOnlyList<PhotoResult> photos, PdfOptions options, bool fromHistory = false)
         {
             IsBusy = true;
             try
             {
-                var pdf = await PhotoStore.CreatePdfAsync(photos, saveHistory: true, options);
+                var pdf = await PhotoStore.CreatePdfAsync(photos, saveHistory: true, options, keepPhotos: fromHistory);
                 ScanHistory.AddPdf(pdf); // Changed -> Reload
                 LastResult = History.FirstOrDefault();
                 Toast.Show($"สร้าง PDF {pdf.PageCount} หน้าแล้ว");
+            }
+            catch (Exception ex) when (fromHistory)
+            {
+                await ShowErrorAsync(new InvalidOperationException($"สร้าง PDF ไม่สำเร็จ\n{ex.Message}", ex));
             }
             catch (Exception ex)
             {

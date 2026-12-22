@@ -10,6 +10,7 @@
              BackgroundColor="{StaticResource PageBackground}">
 
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Export เป็น PDF" Order="Secondary" Command="{Binding ExportPdfCommand}" />
         <ToolbarItem Text="ตั้งค่า" Order="Secondary" Command="{Binding SettingsCommand}" />
         <ToolbarItem Text="เชื่อมต่อกับแอพอื่น" Order="Secondary" Command="{Binding AboutCommand}" />
         <ToolbarItem Text="ล้างประวัติทั้งหมด" Order="Secondary" Command="{Binding ClearHistoryCommand}" />
