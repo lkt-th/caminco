@@ -65,6 +65,7 @@ namespace Caminco.Views
         public ICommand SelectHistoryCommand { get; }
         public ICommand ClearHistoryCommand { get; }
         public ICommand DeleteHistoryCommand { get; }
+        public ICommand IntentInfoCommand { get; }
         public ICommand AboutCommand { get; }
         public ICommand SettingsCommand { get; }
         public ICommand ExportPdfCommand { get; }
@@ -88,7 +89,8 @@ namespace Caminco.Views
             SelectHistoryCommand = new Command<ScanHistoryItem>(item => { if (item != null) LastResult = item; });
             ClearHistoryCommand = new Command(async () => await ClearHistoryAsync());
             DeleteHistoryCommand = new Command<ScanHistoryItem>(DeleteHistory);
-            AboutCommand = new Command(async () => await ShowAboutAsync());
+            IntentInfoCommand = new Command(async () => await ShowIntentInfoAsync());
+            AboutCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new AboutPage()); });
             ExportPdfCommand = new Command(async () => await ExportPdfFromHistoryAsync());
             SettingsCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new SettingsPage()); });
 
@@ -418,7 +420,7 @@ namespace Caminco.Views
             Toast.Show("ลบรายการแล้ว");
         }
 
-        private Task ShowAboutAsync()
+        private Task ShowIntentInfoAsync()
             => Host?.DisplayAlertAsync($"Caminco {AppInfo.Current.VersionString}", IntentInfo, "ปิด") ?? Task.CompletedTask;
 
         private Task ShowErrorAsync(Exception ex)

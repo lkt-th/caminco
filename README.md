@@ -271,6 +271,21 @@ PDF file size choices (export page and `PDF_QUALITY`), measured with 3 photos at
 
 Photos already smaller than the limit are embedded as they are.
 
+## About (menu ⋮ → เกี่ยวกับ)
+
+The about page shows the app logo, version and build, a short description, the developer, the package name, and credits for the libraries, services and fonts the app uses (each one opens its project or license page in the browser):
+
+| Credit | By | License |
+|---|---|---|
+| .NET MAUI | Microsoft | MIT |
+| BarcodeScanning.Native.Maui | Alen Friščić | MIT |
+| ML Kit Barcode Scanning | Google | ML Kit Terms of Service |
+| AndroidX CameraX | Google / AOSP | Apache License 2.0 |
+| Material Icons (Round) | Google | Apache License 2.0 |
+| Prompt font | Cadson Demak | SIL Open Font License 1.1 |
+
+When a package or font is added or removed, update the list in `Views/AboutPage.cs` too. The logo (`Resources/Images/about_logo.svg`) is the app icon's background and foreground combined, so change it together with `Resources/AppIcon/*.svg`.
+
 ## Project structure
 
 | File | Purpose |
@@ -292,6 +307,7 @@ Photos already smaller than the limit are embedded as they are.
 | `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
 | `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |
 | `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
+| `Views/AboutPage.cs` | About page: logo, version, developer, credits |
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |
 | `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move), and pinch / double-tap zoom and pan of the image under it (also used by the viewer with the crop frame off) |
 | `Services/DeviceMemory.cs` | Low-RAM detection, the `อัตโนมัติ` capture limit, and the memory budget for decoding photos |
