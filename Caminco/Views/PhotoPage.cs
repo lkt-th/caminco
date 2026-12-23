@@ -609,8 +609,9 @@ namespace Caminco.Views
                 if (!request.Review)
                 {
                     var saved = await PhotoStore.SaveAsync(photo, request);
-                    if (request.Filter is { } filter && filter != PhotoFilter.None)
-                        saved = await PhotoStore.ApplyEditAsync(saved, 0, null, filter, request.Quality);
+                    var filter = request.Filter ?? PhotoFilter.None;
+                    if (filter != PhotoFilter.None || request.Stamp != null)
+                        saved = await PhotoStore.ApplyEditAsync(saved, 0, null, filter, request.Quality, request.Stamp);
                     Complete([saved]);
                     return;
                 }
@@ -771,13 +772,13 @@ namespace Caminco.Views
                 // ไม่ได้เปิดหน้าแก้ไข: ไม่มีหมุน/ครอบตัด แต่อาจมีฟิลเตอร์ที่แอพที่เรียกขอ (FILTER)
                 var rotation = editEnabled ? editRotation : 0;
                 var crop = editEnabled && cropOverlay.IsCropped ? cropOverlay.Crop : (RectF?)null;
-                if (rotation == 0 && crop == null && editFilter == PhotoFilter.None)
+                if (rotation == 0 && crop == null && editFilter == PhotoFilter.None && request.Stamp == null)
                 {
                     Complete([saved]);
                     return;
                 }
 
-                var edited = await PhotoStore.ApplyEditAsync(saved, rotation, crop, editFilter, request.Quality);
+                var edited = await PhotoStore.ApplyEditAsync(saved, rotation, crop, editFilter, request.Quality, request.Stamp);
                 pending = null; // ApplyEditAsync ลบไฟล์เดิมแล้ว
                 Complete([edited]);
             }
@@ -1116,9 +1117,10 @@ namespace Caminco.Views
                         var filter = FilterOf(item);
                         var rotation = editEnabled ? item.Rotation : 0;
                         var crop = editEnabled ? item.Crop : null;
-                        item.Result = rotation == 0 && crop == null && filter == PhotoFilter.None
+                        // header/footer ใส่ในขั้นเดียวกับการแก้ไข — Result เก็บไว้ กดซ้ำหลังล้มกลางทางจึงไม่ประทับซ้ำ
+                        item.Result = rotation == 0 && crop == null && filter == PhotoFilter.None && request.Stamp == null
                             ? saved
-                            : await PhotoStore.ApplyEditAsync(saved, rotation, crop, filter, request.Quality);
+                            : await PhotoStore.ApplyEditAsync(saved, rotation, crop, filter, request.Quality, request.Stamp);
                     }
                     results.Add(item.Result);
                 }

@@ -158,8 +158,9 @@ namespace Caminco.Services
         /// <summary>
         /// ใช้การแก้ไขกับรูปต้นฉบับ (หมุน + ครอบตัด + ฟิลเตอร์) เขียนเป็นไฟล์ใหม่ในโฟลเดอร์เดียวกัน แล้วลบไฟล์เดิม
         /// <paramref name="crop"/> = สัดส่วน 0..1 ของรูปที่หมุนแล้ว (null = ไม่ครอบตัด)
+        /// <paramref name="stamp"/> = ต่อแถบ header/footer ในขั้นเดียวกัน (ถอด/บีบอัด JPEG ครั้งเดียว) — ไฟล์เดิมลบหลังเขียนไฟล์ใหม่สำเร็จเท่านั้น
         /// </summary>
-        public static Task<PhotoResult> ApplyEditAsync(PhotoResult source, int rotation, Microsoft.Maui.Graphics.RectF? crop, PhotoFilter filter, int quality)
+        public static Task<PhotoResult> ApplyEditAsync(PhotoResult source, int rotation, Microsoft.Maui.Graphics.RectF? crop, PhotoFilter filter, int quality, PhotoStamp? stamp = null)
         {
             var directory = Path.GetDirectoryName(source.FilePath)!;
             var path = Path.Combine(directory, $"IMG_{DateTime.Now:yyyyMMdd_HHmmss_fff}_edit.jpg");
@@ -171,7 +172,7 @@ namespace Caminco.Services
                 {
 #if ANDROID
                     var androidCrop = crop is { } c ? new Android.Graphics.RectF(c.Left, c.Top, c.Right, c.Bottom) : null;
-                    var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path, filter);
+                    var (w, h) = Platforms.Android.PhotoProcessor.Edit(source.FilePath, rotation, androidCrop, Math.Clamp(quality, 1, 100), path, filter, stamp, source.TakenAt);
 #else
                     File.Copy(source.FilePath, path, true);
                     var (w, h) = (source.Width, source.Height);

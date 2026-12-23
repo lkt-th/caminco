@@ -34,6 +34,11 @@ namespace Caminco.Platforms.Android
     ///                               ไม่ส่ง = ค่าที่ผู้ใช้เลือกล่าสุดในหน้า Export เป็น PDF (เริ่มต้น STANDARD)
     ///   PDF_PAGE_SIZE       string  ขนาดกระดาษ PDF: A4 / LETTER (มีขอบ แนวตามรูป) / FIT (หน้าเท่ารูป ไม่มีขอบ)
     ///                               ไม่ส่ง = ค่าที่ผู้ใช้เลือกล่าสุด (เริ่มต้น A4)
+    ///   HEADER_TEXT         string  ข้อความแถบบนที่ประทับลงในรูป (ต่อเพิ่มจากขอบรูป ไม่บังรูป) บรรทัดเดียว ไม่เกิน 200 ตัวอักษร
+    ///   FOOTER_TEXT         string  ข้อความแถบล่างที่ประทับลงในรูป
+    ///   STAMP_DATE_TIME     bool    ใส่วันที่และเวลาที่ถ่ายในแถบล่าง (ชิดขวาเมื่อมี FOOTER_TEXT ด้วย)
+    ///                               ไม่ส่งทั้งสามค่า = ไม่ประทับ (ค่า header/footer ในหน้าตั้งค่าใช้กับการถ่ายจากหน้าแรกเท่านั้น)
+    ///                               ใช้กับทุกโหมด รวมถึง REVIEW = false และ OUTPUT_FORMAT = PDF (ประทับก่อนรวมเป็น PDF)
     ///
     /// ผลลัพธ์: RESULT_OK
     ///   data (Intent.getData)  content:// Uri ของรูป (อ่านได้ด้วยสิทธิ์ชั่วคราวที่แนบมา) — หรือ Uri ของ output ถ้าส่งมา
@@ -73,6 +78,9 @@ namespace Caminco.Platforms.Android
         public const string ExtraOutputFormat = "OUTPUT_FORMAT";
         public const string ExtraPdfQuality = "PDF_QUALITY";
         public const string ExtraPdfPageSize = "PDF_PAGE_SIZE";
+        public const string ExtraHeaderText = "HEADER_TEXT";
+        public const string ExtraFooterText = "FOOTER_TEXT";
+        public const string ExtraStampDateTime = "STAMP_DATE_TIME";
         public const string ExtraPdfUri = "PDF_URI";
         public const string ExtraPdfPageCount = "PDF_PAGE_COUNT";
 
@@ -116,6 +124,10 @@ namespace Caminco.Platforms.Android
             OutputPdf = IsPdf(intent),
             PdfQuality = PdfQualities.ParseExtraValue(intent?.GetStringExtra(ExtraPdfQuality)),
             PdfPageSize = PdfPageSizes.ParseExtraValue(intent?.GetStringExtra(ExtraPdfPageSize)),
+            Stamp = PhotoStamp.Create(
+                intent?.GetStringExtra(ExtraHeaderText),
+                intent?.GetStringExtra(ExtraFooterText),
+                intent?.GetBooleanExtra(ExtraStampDateTime, false) ?? false),
         };
 
         private static bool IsPdf(Intent? intent)

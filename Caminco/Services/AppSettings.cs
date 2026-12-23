@@ -12,6 +12,36 @@
         private const string ShowExposureControlKey = "show_exposure_control";
         private const string PhotoFilterKey = "photo_filter";
         private const string BatchCaptureKey = "batch_capture";
+        private const string StampHeaderKey = "stamp_header";
+        private const string StampFooterKey = "stamp_footer";
+        private const string StampDateTimeKey = "stamp_date_time";
+
+        /// <summary>ข้อความ header ที่ประทับบนรูปที่ถ่ายจากหน้าแรก — ว่าง = ไม่มีแถบด้านบน</summary>
+        public static string StampHeader
+        {
+            get => Preferences.Default.Get(StampHeaderKey, "");
+            set => Preferences.Default.Set(StampHeaderKey, value ?? "");
+        }
+
+        /// <summary>ข้อความ footer ที่ประทับบนรูปที่ถ่ายจากหน้าแรก</summary>
+        public static string StampFooter
+        {
+            get => Preferences.Default.Get(StampFooterKey, "");
+            set => Preferences.Default.Set(StampFooterKey, value ?? "");
+        }
+
+        /// <summary>ใส่วันที่และเวลาที่ถ่ายใน footer ของรูปที่ถ่ายจากหน้าแรก</summary>
+        public static bool StampDateTime
+        {
+            get => Preferences.Default.Get(StampDateTimeKey, false);
+            set => Preferences.Default.Set(StampDateTimeKey, value);
+        }
+
+        /// <summary>
+        /// header/footer ของรูปที่ถ่ายจากหน้าแรก — null = ไม่ได้ตั้งไว้
+        /// (ไม่ใช้กับแอพอื่นที่เรียกผ่าน Intent: แอพนั้นส่ง HEADER_TEXT / FOOTER_TEXT เอง)
+        /// </summary>
+        public static PhotoStamp? Stamp => PhotoStamp.Create(StampHeader, StampFooter, StampDateTime);
 
         /// <summary>โหมดถ่ายหลายรูปต่อเนื่องที่เลือกล่าสุดบนหน้ากล้อง (เปิดจากหน้าแรกของแอพ)</summary>
         public static bool BatchCapture

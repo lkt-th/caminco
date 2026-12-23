@@ -112,5 +112,39 @@ namespace Caminco.Services
 
         /// <summary>ขนาดกระดาษ PDF ที่แอพที่เรียกขอ (PDF_PAGE_SIZE) — null = ค่าที่เลือกล่าสุดในหน้า Export</summary>
         public PdfPageSize? PdfPageSize { get; init; }
+
+        /// <summary>
+        /// ข้อความ header/footer ที่ประทับลงในรูป — null = ไม่ประทับ
+        /// ถ่ายจากหน้าแรกใช้ค่าในหน้าตั้งค่า / แอพอื่นส่งเองด้วย HEADER_TEXT, FOOTER_TEXT, STAMP_DATE_TIME
+        /// </summary>
+        public PhotoStamp? Stamp { get; init; }
+    }
+
+    /// <summary>
+    /// ข้อความที่ประทับลงในรูป JPEG: แถบด้านบน (header) และแถบด้านล่าง (footer) ต่อเพิ่มจากขอบรูป ไม่บังเนื้อรูป
+    /// </summary>
+    /// <param name="IncludeDateTime">ใส่วันที่และเวลาที่ถ่ายไว้ใน footer (ชิดขวาเมื่อมีข้อความ footer ด้วย)</param>
+    public sealed record PhotoStamp(string? Header, string? Footer, bool IncludeDateTime)
+    {
+        /// <summary>ความยาวข้อความสูงสุดต่อแถบ — ยาวกว่านี้ตัดทิ้ง (แถบละบรรทัดเดียว)</summary>
+        public const int MaxTextLength = 200;
+
+        /// <summary>null เมื่อไม่มีอะไรให้ประทับ (ข้อความว่างทั้งคู่ และไม่ใส่วันเวลา)</summary>
+        public static PhotoStamp? Create(string? header, string? footer, bool includeDateTime)
+        {
+            var stamp = new PhotoStamp(Clean(header), Clean(footer), includeDateTime);
+            return stamp.Header == null && stamp.Footer == null && !includeDateTime ? null : stamp;
+        }
+
+        /// <summary>วันเวลาที่แสดงใน footer — ตามภาษาของเครื่อง (ภาษาไทยเป็นปี พ.ศ.)</summary>
+        public static string FormatDateTime(DateTime value)
+            => value.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+
+        private static string? Clean(string? text)
+        {
+            // แถบละบรรทัดเดียว — ขึ้นบรรทัดใหม่กลายเป็นช่องว่าง
+            var value = string.Join(' ', (text ?? "").Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim();
+            return value.Length == 0 ? null : value.Length > MaxTextLength ? value[..MaxTextLength] : value;
+        }
     }
 }

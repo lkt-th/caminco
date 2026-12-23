@@ -29,6 +29,19 @@ namespace Caminco.Views
             var resolutionRow = CreateRow("\ue433", "ความละเอียดภาพถ่าย", "เลือกได้ตามที่กล้องของเครื่องรองรับ", resolutionValue);
             resolutionRow.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(async () => await PickResolutionAsync()) });
 
+            // header / footer ที่ประทับลงในรูป
+            var headerRow = CreateEntryRow("\ue25a", "Header (แถบบน)", "เช่น ชื่อบริษัท หรือเลขที่เอกสาร", AppSettings.StampHeader, value => AppSettings.StampHeader = value);
+            var footerRow = CreateEntryRow("\ue258", "Footer (แถบล่าง)", "เช่น ชื่อผู้ถ่าย หรือสถานที่", AppSettings.StampFooter, value => AppSettings.StampFooter = value);
+            var dateSwitch = CreateSwitch(AppSettings.StampDateTime, value => AppSettings.StampDateTime = value);
+            var dateRow = CreateRow("\ue8b5", "ใส่วันที่และเวลา", "วันเวลาที่ถ่ายในแถบล่าง (ชิดขวาเมื่อมีข้อความ footer)", dateSwitch);
+            dateRow.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => dateSwitch.IsToggled = !dateSwitch.IsToggled) });
+            var stampNote = new Label
+            {
+                Text = "แถบข้อความต่อเพิ่มด้านบน/ล่างของรูป ไม่บังรูป — ใช้กับรูปที่ถ่ายจากแอพนี้ (รวมถึงรูปใน PDF) เว้นว่างทั้งหมดเพื่อปิด",
+                Style = (Style)Application.Current.Resources["Caption"],
+                Margin = new Thickness(4, 0, 4, 0)
+            };
+
             var version = new Label
             {
                 Text = $"Caminco {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})",
@@ -55,6 +68,17 @@ namespace Caminco.Views
                                 Children = { editRow, Divider(), autoSaveRow, Divider(), resolutionRow }
                             }
                         },
+                        SectionHeader("ข้อความบนรูป"),
+                        new Border
+                        {
+                            Style = (Style)Application.Current.Resources["Card"],
+                            Padding = 0,
+                            Content = new VerticalStackLayout
+                            {
+                                Children = { headerRow, Divider(), footerRow, Divider(), dateRow }
+                            }
+                        },
+                        stampNote,
                         version
                     }
                 }
@@ -137,6 +161,53 @@ namespace Caminco.Views
                 ColumnSpacing = 12,
                 ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
                 Children = { chip, texts, accessory }
+            };
+        }
+
+        /// <summary>แถวที่มีช่องพิมพ์ข้อความใต้ชื่อ — บันทึกทุกครั้งที่พิมพ์</summary>
+        private static Grid CreateEntryRow(string glyph, string title, string placeholder, string value, Action<string> changed)
+        {
+            var resources = Application.Current!.Resources;
+            var chip = new Border
+            {
+                Style = (Style)resources["IconChip"],
+                WidthRequest = 40,
+                HeightRequest = 40,
+                VerticalOptions = LayoutOptions.Start,
+                Content = new Label { Style = (Style)resources["Icon"], Text = glyph, FontSize = 22 }
+            };
+            var entry = new Entry
+            {
+                Text = value,
+                Placeholder = placeholder,
+                FontSize = 15,
+                MaxLength = PhotoStamp.MaxTextLength,
+                TextColor = (Color)resources["TextPrimary"],
+                ClearButtonVisibility = ClearButtonVisibility.WhileEditing,
+                ReturnType = ReturnType.Done
+            };
+            entry.TextChanged += (_, e) => changed(e.NewTextValue ?? "");
+            entry.Completed += async (_, _) =>
+            {
+                try { await entry.HideSoftInputAsync(CancellationToken.None); } catch { }
+                entry.Unfocus();
+            };
+            var texts = new VerticalStackLayout
+            {
+                Spacing = 0,
+                Children =
+                {
+                    new Label { Text = title, FontSize = 15, TextColor = (Color)resources["TextPrimary"] },
+                    entry
+                }
+            };
+            Grid.SetColumn(texts, 1);
+            return new Grid
+            {
+                Padding = new Thickness(16, 14, 16, 6),
+                ColumnSpacing = 12,
+                ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+                Children = { chip, texts }
             };
         }
 

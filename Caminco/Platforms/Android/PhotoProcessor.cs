@@ -102,8 +102,10 @@ namespace Caminco.Platforms.Android
         /// (สัดส่วน 0..1 ของรูปที่หมุนแล้ว — null = ไม่ครอบตัด) เขียนเป็น JPEG ใหม่ที่ <paramref name="outPath"/>
         /// ทำจากไฟล์ต้นฉบับทุกครั้ง (หมุนหลายรอบไม่ถูกบีบอัดซ้ำหลายรุ่น) — อ่าน EXIF orientation ของต้นฉบับด้วย (กรณี MAX_SIZE = 0)
         /// <paramref name="filter"/> ใช้หลังครอบตัด (ประมาณพื้นกระดาษจากส่วนที่เหลือเท่านั้น)
+        /// <paramref name="stamp"/> ต่อแถบ header/footer เป็นขั้นสุดท้าย (<paramref name="takenAt"/> = วันเวลาที่ใส่ใน footer)
         /// </summary>
-        public static (int Width, int Height) Edit(string srcPath, int rotationDegrees, global::Android.Graphics.RectF? crop, int quality, string outPath, PhotoFilter filter = PhotoFilter.None)
+        public static (int Width, int Height) Edit(string srcPath, int rotationDegrees, global::Android.Graphics.RectF? crop, int quality, string outPath,
+            PhotoFilter filter = PhotoFilter.None, PhotoStamp? stamp = null, DateTime takenAt = default)
         {
             var bitmaps = new List<Bitmap>();
             try
@@ -117,7 +119,8 @@ namespace Caminco.Platforms.Android
                 // ถอดเฉพาะส่วนที่ครอบตัด (BitmapRegionDecoder) — ไม่ต้องถอดภาพเต็มทั้งที่จะตัดทิ้ง
                 // ถ้ายังเกินงบ RAM (เช่นภาพ 200MP ~800MB) ถอดแบบย่อ: ได้รูปเล็กลงแทนที่จะเด้ง
                 var region = SourceRegion(crop, total, bounds.OutWidth, bounds.OutHeight);
-                var copies = total != 0 || filter != PhotoFilter.None ? 2 : 1;
+                // ภาพที่ถอด + ภาพหมุน/สำเนาสำหรับฟิลเตอร์ + ภาพที่ต่อแถบ header/footer
+                var copies = (total != 0 || filter != PhotoFilter.None ? 2 : 1) + (stamp != null ? 1 : 0);
                 var sample = FitBudget((long)region.Width() * region.Height(), 1, copies);
 
                 var current = DecodeRegion(srcPath, region, sample, bounds.OutWidth, bounds.OutHeight);
@@ -141,6 +144,15 @@ namespace Caminco.Platforms.Android
                     ApplyDocumentFilter(current, filter);
                 }
 
+                if (stamp != null)
+                {
+                    var stamped = DrawStamp(current, stamp, takenAt);
+                    bitmaps.Remove(current);
+                    Release([current]);
+                    current = stamped;
+                    bitmaps.Add(current);
+                }
+
                 using (var stream = File.Create(outPath))
                     current.Compress(Bitmap.CompressFormat.Jpeg!, Math.Clamp(quality, 1, 100), stream);
                 return (current.Width, current.Height);
@@ -153,6 +165,106 @@ namespace Caminco.Platforms.Android
             {
                 Release(bitmaps);
             }
+        }
+
+        // ===== header / footer =====
+
+        private static Typeface? stampTypeface;
+
+        /// <summary>ฟอนต์ Prompt ของแอพ (อ่านภาษาไทยได้ชัด) — อ่านไม่ได้ใช้ฟอนต์ของระบบ</summary>
+        private static Typeface StampTypeface()
+        {
+            if (stampTypeface != null)
+                return stampTypeface;
+            try
+            {
+                stampTypeface = Typeface.CreateFromAsset(global::Android.App.Application.Context.Assets, "Prompt-Regular.ttf");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"load stamp font failed: {ex.Message}");
+            }
+            return stampTypeface ??= Typeface.Default!;
+        }
+
+        /// <summary>
+        /// ภาพใหม่ที่ต่อแถบสีขาวด้านบน (header) และด้านล่าง (footer) จาก <paramref name="image"/> — ไม่บังเนื้อรูป
+        /// ตัวอักษรสูงราว 3% ของความกว้างรูป แถบละบรรทัดเดียว ยาวเกินความกว้างจะย่อตัวอักษรลงก่อน แล้วค่อยตัดท้ายเป็น "…"
+        /// header อยู่กลาง / footer: มีทั้งข้อความและวันเวลา = ข้อความชิดซ้าย วันเวลาชิดขวา มีอย่างเดียว = อยู่กลาง
+        /// </summary>
+        private static Bitmap DrawStamp(Bitmap image, PhotoStamp stamp, DateTime takenAt)
+        {
+            var width = image.Width;
+            var dateText = stamp.IncludeDateTime ? PhotoStamp.FormatDateTime(takenAt == default ? DateTime.Now : takenAt) : null;
+            var hasHeader = stamp.Header != null;
+            var hasFooter = stamp.Footer != null || dateText != null;
+
+            var textSize = Math.Clamp(width * 0.03f, 14f, 200f);
+            var barHeight = (int)Math.Ceiling(textSize * 2.2f);
+            var padding = textSize;
+            var top = hasHeader ? barHeight : 0;
+
+            var output = Bitmap.CreateBitmap(width, image.Height + top + (hasFooter ? barHeight : 0), Bitmap.Config.Argb8888!)!;
+            try
+            {
+                using var canvas = new Canvas(output);
+                canvas.DrawColor(global::Android.Graphics.Color.White);
+                canvas.DrawBitmap(image, 0, top, null);
+
+                // เส้นบาง ๆ คั่นแถบกับรูป (รูปเอกสารพื้นขาวจะได้ไม่กลืนกับแถบ)
+                using var line = new global::Android.Graphics.Paint { Color = global::Android.Graphics.Color.Rgb(0xD0, 0xD0, 0xD0), StrokeWidth = Math.Max(1f, textSize / 16f) };
+                using var paint = new global::Android.Text.TextPaint(PaintFlags.AntiAlias) { Color = global::Android.Graphics.Color.Rgb(0x20, 0x20, 0x20) };
+                paint.SetTypeface(StampTypeface());
+
+                if (hasHeader)
+                {
+                    canvas.DrawLine(0, top - line.StrokeWidth / 2, width, top - line.StrokeWidth / 2, line);
+                    DrawStampText(canvas, paint, stamp.Header!, textSize, padding, width - padding, barHeight / 2f, global::Android.Graphics.Paint.Align.Center!);
+                }
+
+                if (hasFooter)
+                {
+                    var bottom = top + image.Height;
+                    var centerY = bottom + barHeight / 2f;
+                    canvas.DrawLine(0, bottom + line.StrokeWidth / 2, width, bottom + line.StrokeWidth / 2, line);
+                    if (stamp.Footer != null && dateText != null)
+                    {
+                        // วันเวลาไม่ย่อ/ไม่ตัด — ข้อความ footer ใช้ที่เหลือ
+                        var dateWidth = DrawStampText(canvas, paint, dateText, textSize, padding, width - padding, centerY, global::Android.Graphics.Paint.Align.Right!);
+                        DrawStampText(canvas, paint, stamp.Footer, textSize, padding, width - padding * 2 - dateWidth, centerY, global::Android.Graphics.Paint.Align.Left!);
+                    }
+                    else
+                    {
+                        DrawStampText(canvas, paint, stamp.Footer ?? dateText!, textSize, padding, width - padding, centerY, global::Android.Graphics.Paint.Align.Center!);
+                    }
+                }
+                return output;
+            }
+            catch
+            {
+                Release([output]);
+                throw;
+            }
+        }
+
+        /// <summary>วาดข้อความบรรทัดเดียวในช่วง <paramref name="left"/>..<paramref name="right"/> กึ่งกลางแนวตั้งที่ <paramref name="centerY"/> — คืนความกว้างที่วาดจริง</summary>
+        private static float DrawStampText(Canvas canvas, global::Android.Text.TextPaint paint, string text, float textSize, float left, float right, float centerY, global::Android.Graphics.Paint.Align align)
+        {
+            var available = Math.Max(1f, right - left);
+            paint.TextSize = textSize;
+            var measured = paint.MeasureText(text);
+            if (measured > available)
+            {
+                // ย่อได้ถึง 70% ก่อนตัดท้าย
+                paint.TextSize = Math.Max(textSize * 0.7f, textSize * available / measured);
+                text = global::Android.Text.TextUtils.Ellipsize(text, paint, available, global::Android.Text.TextUtils.TruncateAt.End!) ?? "";
+                measured = paint.MeasureText(text);
+            }
+            paint.TextAlign = align;
+            var x = align == global::Android.Graphics.Paint.Align.Left ? left : align == global::Android.Graphics.Paint.Align.Right ? right : (left + right) / 2f;
+            var baseline = centerY - (paint.Descent() + paint.Ascent()) / 2f;
+            canvas.DrawText(text, x, baseline, paint);
+            return measured;
         }
 
         // ===== ภาพตัวอย่างในหน้าแก้ไข =====

@@ -158,6 +158,7 @@ namespace Caminco.Views
                     MaxSize = AppSettings.PhotoSize != null ? 0 : PhotoRequest.DefaultMaxSize,
                     MaxPhotos = PhotoRequest.DefaultMaxPhotos,
                     AllowModeSwitch = true,
+                    Stamp = AppSettings.Stamp,
                 });
                 page.Completed += (_, result) => tcs.TrySetResult(result);
 
