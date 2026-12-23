@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 
@@ -11,8 +12,19 @@ namespace Caminco.Platforms.Android
     {
         protected override void OnCreate(Bundle? savedInstanceState)
         {
+            // ก่อน base.OnCreate — หน้าแรกที่ถูกสร้างระหว่างนั้นจะหยิบไฟล์ไปอ่านเอง (สร้างใหม่หลังระบบปิดแอพ = อ่านไปแล้ว)
+            if (savedInstanceState == null)
+                SharedFile.TryReceive(Intent);
             base.OnCreate(savedInstanceState);
             StatusBarStyle.ApplyLightIcons(this);
+        }
+
+        /// <summary>แชร์ไฟล์มาระหว่างที่แอพเปิดอยู่แล้ว</summary>
+        protected override void OnNewIntent(Intent? intent)
+        {
+            base.OnNewIntent(intent);
+            if (SharedFile.TryReceive(intent))
+                SharedFile.Received?.Invoke();
         }
     }
 }

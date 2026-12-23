@@ -16,6 +16,13 @@ dotnet run   --project Caminco/Caminco.csproj -f net11.0-android      # install 
 dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (signing must be set up first)
 ```
 
+## Scanning
+
+- **สแกน** on the main page opens the camera. The arrow next to it opens a menu: สแกนด้วยกล้อง / สแกนจากภาพ / สแกนจาก PDF.
+- **สแกนจากภาพ (from an image):** pick a picture in the system photo picker (no storage permission needed) and the app reads the barcode in it. Several barcodes in one picture: choose one from a list. None found: pick another picture. Pictures are reduced to at most 4000 px on the long side before reading. The result goes to the history like a camera scan; the picture itself is not kept. Main page only, not available to Intent callers.
+- **สแกนจาก PDF (from a PDF):** pick a file in the system file picker. If it has more than one page, the app asks which pages to read (`3`, `1-5`, `1,3,5-8`; default all). Each page is rendered with Android's `PdfRenderer` (3500 px on the long side, about 300 dpi for A4) and read, one page at a time (a page with no barcode is read again in four enlarged parts, for small barcodes), with progress and a cancel button. Several barcodes: choose one from a list that shows the page number. Password-protected files: the app asks for the password (used once, not stored). This needs Android 12 or later with `PdfRendererPreV` (SDK extension 13, delivered through Google Play system updates); on other devices the app says the file cannot be opened. Main page only.
+- **Share to the app:** in another app, share or open ("เปิดด้วย") one image or PDF and choose Caminco ("สแกน Barcode"). It is read the same way as above (page selection, list of codes, history). If the app is busy or on another page, the file waits until the main page is free. Only `content://` files are accepted; the temporary copy is deleted after reading.
+
 ## Taking photos
 
 - **รูปเดียว (single):** shoot → review (retake / ใช้รูปนี้). The review appears about 1.2 s after the shutter; the full image keeps saving in the background while the user looks at it.
@@ -312,6 +319,9 @@ When a package or font is added or removed, update the list in `Views/AboutPage.
 | `Views/PhotoViewerPage.cs` | Full-screen photo viewer with pinch / double-tap zoom and share |
 | `Platforms/Android/ScanIntentActivity.cs` | Activity that receives the Intent, returns `setResult` and finishes |
 | `Platforms/Android/ScanIntentContract.cs` | Action/extra names, reads the request, builds the result |
+| `Platforms/Android/ShareTargetActivity.cs` + `SharedFile.cs` | Receives `SEND` / `VIEW` of an image or PDF without a screen of its own, forwards it to `MainActivity` in this app's task, and copies the file to the cache for reading |
+| `Platforms/Android/BarcodePdfReader.cs` + `PdfPages.cs` | Reads barcodes from PDF pages; opens the file with `PdfRenderer`, or `PdfRendererPreV` when it has a password |
+| `Platforms/Android/PdfViewer.cs` | Opens a PDF from the history in another app; leaves Caminco itself out of the list |
 | `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
 | `Views/AboutPage.cs` | About page: logo, version, developer, credits |
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |

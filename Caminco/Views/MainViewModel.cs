@@ -1,4 +1,5 @@
-﻿using Caminco.Services;
+﻿using Caminco.Platforms.Android;
+using Caminco.Services;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -13,13 +14,43 @@ namespace Caminco.Views
         private ScanHistoryItem? lastResult;
         private bool isScanning;
         private bool isBusy;
+        private bool isReceivingShared;
+        private string? busyText;
+        private CancellationTokenSource? scanCancel;
 
         /// <summary>กำลังบันทึก/แชร์รูป</summary>
         public bool IsBusy
         {
             get => isBusy;
-            private set { isBusy = value; OnPropertyChanged(); }
+            private set
+            {
+                isBusy = value;
+                OnPropertyChanged();
+                if (!value)
+                    ScanPendingShared();
+            }
         }
+
+        /// <summary>กำลังสแกน/ถ่ายรูปอยู่ (รวม dialog ที่ถามผู้ใช้) — เริ่มงานใหม่ซ้อนไม่ได้</summary>
+        private bool IsScanning
+        {
+            get => isScanning;
+            set
+            {
+                isScanning = value;
+                if (!value)
+                    ScanPendingShared();
+            }
+        }
+
+        /// <summary>ความคืบหน้าของงานที่ยกเลิกได้ (อ่าน PDF ทีละหน้า) — null = แสดงแค่วงหมุน</summary>
+        public string? BusyText
+        {
+            get => busyText;
+            private set { busyText = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasBusyText)); }
+        }
+
+        public bool HasBusyText => BusyText != null;
 
         public ObservableCollection<ScanHistoryItem> History { get; } = [];
 
@@ -48,10 +79,14 @@ namespace Caminco.Views
 
         private const string IntentInfo =
             "แอพอื่นเรียกใช้ Caminco ได้ด้วย startActivityForResult\n\n" +
+            "แชร์รูปหรือ PDF มาที่แอพนี้เพื่อสแกนได้เลย\n\n" +
             "สแกน\n• th.co.inisis.caminco.SCAN\n• com.google.zxing.client.android.SCAN\nผลอยู่ใน extra SCAN_RESULT\n\n" +
             "ถ่ายรูป\n• th.co.inisis.caminco.CAPTURE\n• android.media.action.IMAGE_CAPTURE\nได้ content:// Uri ใน data / PHOTO_URI";
 
         public ICommand ScanCommand { get; }
+        public ICommand ScanImageCommand { get; }
+        public ICommand ScanPdfCommand { get; }
+        public ICommand CancelScanCommand { get; }
         public ICommand TakePhotoCommand { get; }
         public ICommand SharePhotoCommand { get; }
         public ICommand ViewPhotoCommand { get; }
@@ -76,6 +111,15 @@ namespace Caminco.Views
         public MainViewModel()
         {
             ScanCommand = new Command(async () => await ScanAsync());
+            ScanImageCommand = new Command(async () => await ScanImageAsync());
+            ScanPdfCommand = new Command(async () => await ScanPdfAsync());
+            CancelScanCommand = new Command(() =>
+            {
+                if (scanCancel == null)
+                    return;
+                BusyText = "กำลังยกเลิก…";
+                scanCancel.Cancel();
+            });
             TakePhotoCommand = new Command(async () => await TakePhotoAsync());
             SharePhotoCommand = new Command<string>(async path => await SharePhotoAsync(path));
             ViewPhotoCommand = new Command<string>(async path => await ViewPhotoAsync(path));
@@ -117,7 +161,7 @@ namespace Caminco.Views
         {
             if (isScanning || Host == null)
                 return;
-            isScanning = true;
+            IsScanning = true;
             try
             {
                 var tcs = new TaskCompletionSource<ScanResult?>();
@@ -140,7 +184,214 @@ namespace Caminco.Views
             }
             finally
             {
-                isScanning = false;
+                IsScanning = false;
+            }
+        }
+
+        /// <summary>เลือกภาพจากคลังภาพแล้วอ่าน barcode ในภาพ</summary>
+        /// <param name="sharedPath">ไฟล์ที่แอพอื่นแชร์มา — อ่านไฟล์นี้เลยแทนการเปิดตัวเลือกรูป</param>
+        private Task ScanImageAsync(string? sharedPath = null) => ScanFileAsync(
+            sharedPath,
+            // ตัวเลือกรูปของระบบ — ไม่ต้องขอสิทธิ์อ่านคลังภาพ
+            async () => (await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions { SelectionLimit = 1 }))?.FirstOrDefault(),
+            async path => (await BarcodeImageReader.ReadAsync(path)).Select(r => (0, r)).ToList(),
+            "อ่านภาพนี้ไม่ได้",
+            "ไม่พบ Barcode / QR Code ในภาพนี้ — ลองใช้ภาพที่ชัดขึ้น หรือครอบให้เห็น Barcode ใหญ่ขึ้น",
+            "เลือกภาพอื่น");
+
+        /// <summary>เลือกไฟล์ PDF แล้วอ่าน barcode ทุกหน้า (กดยกเลิกระหว่างอ่านได้)</summary>
+        /// <param name="sharedPath">ไฟล์ที่แอพอื่นแชร์มา — อ่านไฟล์นี้เลยแทนการเปิดตัวเลือกไฟล์</param>
+        private Task ScanPdfAsync(string? sharedPath = null) => ScanFileAsync(
+            sharedPath,
+            () => FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "เลือกไฟล์ PDF", FileTypes = FilePickerFileType.Pdf }),
+            async path =>
+            {
+                using var cancel = new CancellationTokenSource();
+                scanCancel = cancel;
+                try
+                {
+                    return await BarcodePdfReader.ReadAsync(path, AskPdfPasswordAsync, ChoosePagesAsync,
+                        (page, number, total) => BusyText = total == 1 ? $"กำลังอ่านหน้า {page}" : $"กำลังอ่านหน้า {page} ({number}/{total})",
+                        cancel.Token);
+                }
+                finally
+                {
+                    scanCancel = null;
+                    BusyText = null;
+                }
+            },
+            "อ่าน PDF นี้ไม่ได้",
+            "ไม่พบ Barcode / QR Code ในหน้าที่เลือก",
+            "เลือกไฟล์อื่น");
+
+        /// <summary>แอพอื่นแชร์ไฟล์มาระหว่างที่แอพเปิดอยู่</summary>
+        public void OnSharedFileReceived()
+        {
+            if (!CanScanShared)
+                Toast.Show("จะอ่านไฟล์ที่แชร์มาเมื่อกลับไปหน้าแรก");
+            ScanPendingShared();
+        }
+
+        /// <summary>อยู่ที่หน้าแรกและไม่มีงานค้าง — ไม่แทรกระหว่างถ่ายรูปหรือตั้งค่าอยู่</summary>
+        private bool CanScanShared => !isScanning && !isBusy && !isReceivingShared
+            && Host is { Navigation: { ModalStack.Count: 0, NavigationStack.Count: <= 1 } };
+
+        /// <summary>อ่านไฟล์ที่แชร์มา ถ้ามีรออยู่และพร้อมอ่าน (ไม่พร้อม = ถูกเรียกอีกครั้งเมื่องานเดิมจบหรือกลับมาหน้าแรก)</summary>
+        public void ScanPendingShared()
+        {
+            if (SharedFile.HasPending)
+                // รอให้งานที่เรียกมาทำขั้นตอนของตัวเองจบก่อน
+                Host?.Dispatcher.Dispatch(async () => await ScanSharedAsync());
+        }
+
+        private async Task ScanSharedAsync()
+        {
+            if (!SharedFile.HasPending || !CanScanShared)
+                return;
+            string? path = null;
+            isReceivingShared = true;
+            try
+            {
+                bool isPdf;
+                IsBusy = true;
+                try
+                {
+                    (path, isPdf) = await SharedFile.CopyPendingAsync();
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+                await (isPdf ? ScanPdfAsync(path) : ScanImageAsync(path));
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                if (path != null)
+                    DeletePickedCopy(path);
+                isReceivingShared = false;
+                ScanPendingShared(); // แชร์ไฟล์ใหม่มาระหว่างอ่านไฟล์เดิม
+            }
+        }
+
+        /// <summary>PDF ที่ตั้งรหัสผ่าน — ใช้เปิดไฟล์ครั้งนี้เท่านั้น ไม่เก็บไว้ (null = ยกเลิก)</summary>
+        private Task<string?> AskPdfPasswordAsync(bool wrong)
+            => Host!.DisplayPromptAsync("PDF นี้ตั้งรหัสผ่านไว้", wrong ? "รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง" : "ป้อนรหัสผ่านเพื่อเปิดไฟล์",
+                "เปิด", "ยกเลิก", placeholder: "รหัสผ่าน", keyboard: Keyboard.Password)!;
+
+        /// <summary>PDF หลายหน้า — ถามว่าจะอ่านหน้าไหน พิมพ์ผิด = ถามใหม่ (null = ยกเลิก)</summary>
+        private async Task<IReadOnlyList<int>?> ChoosePagesAsync(int pageCount)
+        {
+            var text = $"1-{pageCount}";
+            var error = "";
+            while (true)
+            {
+                var message = $"PDF นี้มี {pageCount} หน้า — พิมพ์หน้าที่จะอ่าน เช่น 3 หรือ 1-5 หรือ 1,3,5-8";
+                text = await Host!.DisplayPromptAsync("เลือกหน้าที่จะอ่าน", error.Length == 0 ? message : $"{error}\n{message}",
+                    "อ่าน", "ยกเลิก", placeholder: "ทุกหน้า", initialValue: text);
+                if (text == null)
+                    return null;
+                if (PageRange.TryParse(text, pageCount, out var pages, out error))
+                    return pages;
+            }
+        }
+
+        /// <summary>เลือกไฟล์ → อ่าน barcode → เก็บในประวัติ — ไม่พบ = เลือกไฟล์อื่นได้ / พบหลายตัว = ให้เลือก</summary>
+        /// <param name="read">คืน barcode พร้อมเลขหน้า (0 = ไม่มีเลขหน้า) — OperationCanceledException = ผู้ใช้ยกเลิก</param>
+        private async Task ScanFileAsync(string? sharedPath, Func<Task<FileResult?>> pick, Func<string, Task<IReadOnlyList<(int Page, ScanResult Result)>>> read,
+            string readError, string notFound, string pickAnother)
+        {
+            if (isScanning || IsBusy || Host == null)
+                return;
+            IsScanning = true;
+            try
+            {
+                while (true)
+                {
+                    var file = sharedPath != null ? new FileResult(sharedPath) : await pick();
+                    sharedPath = null; // รอบถัดไป ("เลือกไฟล์อื่น") ใช้ตัวเลือกไฟล์ตามปกติ
+                    if (file == null)
+                        return;
+
+                    IReadOnlyList<(int Page, ScanResult Result)> results;
+                    IsBusy = true;
+                    try
+                    {
+                        results = await read(file.FullPath);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        throw new InvalidOperationException($"{readError}\n{ex.Message}", ex);
+                    }
+                    finally
+                    {
+                        IsBusy = false;
+                        DeletePickedCopy(file.FullPath);
+                    }
+
+                    if (results.Count == 0)
+                    {
+                        if (await Host.DisplayAlertAsync("ไม่พบ Barcode", notFound, pickAnother, "ปิด"))
+                            continue;
+                        return;
+                    }
+
+                    if ((results.Count == 1 ? results[0].Result : await ChooseResultAsync(results)) is { } result)
+                    {
+                        ScanHistory.Add(result); // Changed -> Reload
+                        LastResult = History.FirstOrDefault();
+                    }
+                    return;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // ผู้ใช้กดยกเลิกระหว่างอ่าน
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(ex);
+            }
+            finally
+            {
+                IsScanning = false;
+            }
+        }
+
+        /// <summary>พบ barcode หลายตัว — ให้ผู้ใช้เลือก (null = ยกเลิก)</summary>
+        private async Task<ScanResult?> ChooseResultAsync(IReadOnlyList<(int Page, ScanResult Result)> results)
+        {
+            // เลขนำหน้าทำให้ข้อความไม่ซ้ำกัน แม้ตัดข้อความยาวแล้วเหมือนกัน
+            var labels = results
+                .Select((r, i) =>
+                {
+                    var value = r.Result.Value;
+                    var text = (value.Length > 60 ? value[..60] + "…" : value).ReplaceLineEndings(" ");
+                    return r.Page > 0 ? $"{i + 1}. หน้า {r.Page}: {text}" : $"{i + 1}. {text}";
+                })
+                .ToArray();
+            var choice = await Host!.DisplayActionSheetAsync($"พบ {results.Count} รายการ", "ยกเลิก", null, labels);
+            var index = Array.IndexOf(labels, choice);
+            return index < 0 ? null : results[index].Result;
+        }
+
+        /// <summary>ตัวเลือกรูป/ไฟล์คัดลอกไฟล์มาไว้ใน cache ของแอพ — ลบเมื่ออ่านเสร็จ (ไม่แตะไฟล์นอก cache)</summary>
+        private static void DeletePickedCopy(string path)
+        {
+            try
+            {
+                // เทียบ path จริง: ระบบคืนทั้ง /data/data/… และ /data/user/0/… (symlink ของโฟลเดอร์เดียวกัน)
+                using var file = new Java.IO.File(path);
+                using var cache = new Java.IO.File(FileSystem.CacheDirectory);
+                if (file.CanonicalPath.StartsWith(cache.CanonicalPath + "/", StringComparison.Ordinal))
+                    File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"delete picked copy failed: {ex}");
             }
         }
 
@@ -148,7 +399,7 @@ namespace Caminco.Views
         {
             if (isScanning || Host == null)
                 return;
-            isScanning = true;
+            IsScanning = true;
             try
             {
                 var tcs = new TaskCompletionSource<IReadOnlyList<PhotoResult>?>();
@@ -205,7 +456,7 @@ namespace Caminco.Views
             }
             finally
             {
-                isScanning = false;
+                IsScanning = false;
             }
         }
 
@@ -274,7 +525,7 @@ namespace Caminco.Views
                 return;
             try
             {
-                await Launcher.Default.OpenAsync(new OpenFileRequest("เปิด PDF", new ReadOnlyFile(path, "application/pdf")));
+                PdfViewer.Open(path);
             }
             catch (Exception ex)
             {

@@ -241,11 +241,25 @@
                 <Shadow Brush="Black" Opacity="0.08" Radius="12" Offset="0,-2" />
             </Border.Shadow>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Button Grid.Column="0" Text="สแกน" Style="{StaticResource PrimaryButton}" Command="{Binding ScanCommand}">
-                    <Button.ImageSource>
-                        <FontImageSource FontFamily="Material" Glyph="&#xf206;" Color="White" Size="22" />
-                    </Button.ImageSource>
-                </Button>
+                <!-- สแกน: กดตัวปุ่ม = กล้อง / กดลูกศร = เมนู (กล้อง / จากภาพ / จาก PDF) -->
+                <Border x:Name="ScanSplitButton" Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="0"
+                        BackgroundColor="{StaticResource Primary}">
+                    <Grid ColumnDefinitions="*,1,48" ColumnSpacing="0">
+                        <Button Text="สแกน" Style="{StaticResource PrimaryButton}" CornerRadius="0" Command="{Binding ScanCommand}">
+                            <Button.ImageSource>
+                                <FontImageSource FontFamily="Material" Glyph="&#xf206;" Color="White" Size="22" />
+                            </Button.ImageSource>
+                        </Button>
+                        <BoxView Grid.Column="1" Color="#66FFFFFF" BackgroundColor="Transparent" Margin="0,12" />
+                        <ImageButton Grid.Column="2" BackgroundColor="{StaticResource Primary}" CornerRadius="0" Padding="12"
+                                     HeightRequest="56" Clicked="OnScanMenuClicked"
+                                     SemanticProperties.Description="ตัวเลือกการสแกน">
+                            <ImageButton.Source>
+                                <FontImageSource FontFamily="Material" Glyph="&#xe5c5;" Color="White" Size="24" />
+                            </ImageButton.Source>
+                        </ImageButton>
+                    </Grid>
+                </Border>
                 <Button Grid.Column="1" Text="ถ่ายรูป" Style="{StaticResource SecondaryButton}" Command="{Binding TakePhotoCommand}">
                     <Button.ImageSource>
                         <FontImageSource FontFamily="Material" Glyph="&#xe412;" Color="White" Size="22" />
@@ -256,6 +270,15 @@
 
         <Grid Grid.RowSpan="2" BackgroundColor="#40FFFFFF" IsVisible="{Binding IsBusy}">
             <ActivityIndicator IsRunning="{Binding IsBusy}" HorizontalOptions="Center" VerticalOptions="Center" />
+            <!-- อ่าน PDF หลายหน้า: ความคืบหน้า + ยกเลิก -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasBusyText}" WidthRequest="260" Padding="24"
+                    HorizontalOptions="Center" VerticalOptions="Center">
+                <VerticalStackLayout Spacing="16">
+                    <ActivityIndicator IsRunning="{Binding HasBusyText}" HorizontalOptions="Center" />
+                    <Label Text="{Binding BusyText}" Style="{StaticResource SectionTitle}" HorizontalTextAlignment="Center" />
+                    <Button Text="ยกเลิก" Style="{StaticResource TonalButton}" Command="{Binding CancelScanCommand}" />
+                </VerticalStackLayout>
+            </Border>
         </Grid>
     </Grid>
 </ContentPage>
