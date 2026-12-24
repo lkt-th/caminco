@@ -7,9 +7,9 @@ namespace Caminco.Views
     /// <summary>
     /// หน้าถ่ายรูปเต็มจอ (CameraX) — ใช้ทั้งตอนเปิดจากหน้าแรก และตอนแอพอื่นเรียกผ่าน Android Intent
     ///  - รูปเดียว: ถ่าย → ตรวจรูป (ถ่ายใหม่ / ใช้รูปนี้ — ถ้าเปิด "แก้ไขรูปหลังถ่าย" หมุน/ครอบตัด/ใส่ฟิลเตอร์ได้ด้วย)
-    ///  - หลายรูป: ถ่ายต่อเนื่องได้ทันที (บันทึกต่อเบื้องหลัง) → "เสร็จ" → หน้ารวมรูป: ลบ/แก้ไขทีละรูป,
+    ///  - หลายรูป: ถ่ายต่อเนื่องได้ทันที (บันทึกต่อเบื้องหลัง) → "เสร็จ" → หน้ารวมรูป: ลบ/แก้ไขทีละรูป, กดค้างแล้วลากเพื่อเรียงลำดับ,
     ///    เลือกฟิลเตอร์ครั้งเดียวใช้ทุกรูป (เปลี่ยนเฉพาะรูปได้ในหน้าแก้ไขของรูปนั้น) → "ใช้ n รูป"
-    /// แจ้งผลครั้งเดียวผ่าน <see cref="Completed"/> — รายการรูปตามลำดับที่ถ่าย (null = ยกเลิก)
+    /// แจ้งผลครั้งเดียวผ่าน <see cref="Completed"/> — รายการรูปตามลำดับที่ถ่าย หรือที่ผู้ใช้เรียงใหม่ (null = ยกเลิก)
     /// </summary>
     public class PhotoPage : ContentPage
     {
@@ -34,6 +34,8 @@ namespace Caminco.Views
         private readonly Image reviewImage;
         private readonly CropOverlay cropOverlay;
         private readonly View editToolbar;
+        /// <summary>"2 / 5" ในหน้าแก้ไขของรูปในชุด</summary>
+        private readonly Label editPosition;
         private readonly Grid busyLayer;
         private readonly Button shutterButton;
         private readonly Button torchButton;
@@ -58,7 +60,7 @@ namespace Caminco.Views
 
         // ===== โหมดหลายรูป =====
         private bool batchMode;
-        private readonly List<BatchItem> batch = [];
+        private readonly System.Collections.ObjectModel.ObservableCollection<BatchItem> batch = [];
         /// <summary>รูปในชุดที่เปิดหน้าแก้ไขอยู่ (null = ตรวจรูปเดียวตามปกติ)</summary>
         private BatchItem? editingItem;
         /// <summary>ฟิลเตอร์ของทั้งชุด — รูปที่ไม่ได้เลือกฟิลเตอร์เองใช้ค่านี้</summary>
@@ -70,8 +72,8 @@ namespace Caminco.Views
         private readonly Image batchThumb;
         private readonly Label batchButtonLabel;
         private readonly Grid batchLayer;
-        private readonly Grid batchGrid;
         private readonly Label batchTitle;
+        private readonly Label batchHint;
         private readonly Button batchMoreButton;
         private readonly Button batchUseButton;
         private readonly Button batchMenuButton;
@@ -195,6 +197,7 @@ namespace Caminco.Views
             reviewImage = new Image { Aspect = Aspect.AspectFit };
             // overlay อยู่ทุกโหมด: ซูมดูรูปได้เสมอ, กรอบครอบตัดเฉพาะเมื่อเปิดหน้าแก้ไข
             cropOverlay = new CropOverlay { CropEnabled = editEnabled, ZoomTarget = reviewImage };
+            cropOverlay.Swiped += async (_, step) => await SwipeBatchEditorAsync(step);
             var imageArea = new Grid
             {
                 // Margin ไม่ใช่ Padding: ตัดขอบรูปที่ซูมตรงกับขอบกรอบครอบตัด
@@ -222,8 +225,19 @@ namespace Caminco.Views
             // ฟิลเตอร์เอกสาร: ปุ่มเลือกแถวเดียวเหนือแถบ "ใช้รูปนี้"
             var filterBar = CreateFilterBar(filterButtons, SetFilterAsync, overlay);
             filterBar.IsVisible = editEnabled;
-            Grid.SetRow(filterBar, 2);
+            Grid.SetRow(filterBar, 3);
             UpdateFilterButtons();
+
+            editPosition = new Label
+            {
+                IsVisible = false,
+                TextColor = Colors.White,
+                FontSize = 13,
+                HorizontalTextAlignment = TextAlignment.Center,
+                Padding = new Thickness(16, 8, 16, 0),
+                BackgroundColor = overlay
+            };
+            Grid.SetRow(editPosition, 2);
 
             retakeButton = CreateIconButton(GlyphRetake, "ถ่ายใหม่", OnReviewSecondary);
             useButton = new Button
@@ -244,14 +258,14 @@ namespace Caminco.Views
                 BackgroundColor = overlay,
                 Children = { retakeButton, useButton }
             };
-            Grid.SetRow(reviewBar, 3);
+            Grid.SetRow(reviewBar, 4);
 
             reviewLayer = new Grid
             {
                 IsVisible = false,
                 BackgroundColor = Colors.Black,
-                RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
-                Children = { editToolbar, imageArea, filterBar, reviewBar }
+                RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) },
+                Children = { editToolbar, imageArea, editPosition, filterBar, reviewBar }
             };
 
             // ===== หน้ารวมรูป (โหมดหลายรูป) =====
@@ -270,8 +284,20 @@ namespace Caminco.Views
             {
                 TextColor = Colors.White,
                 FontSize = 17,
+                HorizontalOptions = LayoutOptions.Center
+            };
+            batchHint = new Label
+            {
+                Text = "กดค้างแล้วลากเพื่อเรียงลำดับ",
+                TextColor = Color.FromArgb("#CCFFFFFF"),
+                FontSize = 12,
+                HorizontalOptions = LayoutOptions.Center
+            };
+            var batchTitles = new VerticalStackLayout
+            {
                 HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center
+                VerticalOptions = LayoutOptions.Center,
+                Children = { batchTitle, batchHint }
             };
             // เมนู (⋮): Export เป็น PDF — เฉพาะจากหน้าแรกของแอพ (แอพอื่นขอ PDF ด้วย OUTPUT_FORMAT แทน)
             batchMenuButton = new Button
@@ -291,18 +317,21 @@ namespace Caminco.Views
                 Padding = new Thickness(8, 10),
                 Margin = new Thickness(0, 30, 0, 0),
                 BackgroundColor = overlay,
-                Children = { batchTitle, batchMoreButton, batchMenuButton }
+                Children = { batchTitles, batchMoreButton, batchMenuButton }
             };
 
-            batchGrid = new Grid
+            // ลากเรียงแล้ว CollectionView ย้ายรายการใน batch ให้เอง
+            var batchList = new CollectionView
             {
-                ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) },
-                ColumnSpacing = 8,
-                RowSpacing = 8,
-                Padding = new Thickness(12)
+                ItemsSource = batch,
+                ItemsLayout = new GridItemsLayout(3, ItemsLayoutOrientation.Vertical),
+                CanReorderItems = true,
+                SelectionMode = SelectionMode.None,
+                Margin = new Thickness(8),
+                ItemTemplate = new DataTemplate(CreateTile)
             };
-            var batchScroll = new ScrollView { Content = batchGrid };
-            Grid.SetRow(batchScroll, 1);
+            batchList.ReorderCompleted += (_, _) => RefreshBatch();
+            Grid.SetRow(batchList, 1);
 
             var batchFilterBar = CreateFilterBar(batchFilterButtons, SetBatchFilterAsync, overlay);
             batchFilterBar.IsVisible = editEnabled;
@@ -330,7 +359,7 @@ namespace Caminco.Views
                 IsVisible = false,
                 BackgroundColor = Colors.Black,
                 RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
-                Children = { batchHeader, batchScroll, batchFilterBar, batchBar }
+                Children = { batchHeader, batchList, batchFilterBar, batchBar }
             };
 
             busyLayer = new Grid
@@ -812,9 +841,10 @@ namespace Caminco.Views
         /// </summary>
         private async Task AddToBatchAsync(CapturedPhoto photo)
         {
+            var capturedAt = DateTime.Now;
             var thumbTask = PhotoStore.CreateThumbnailAsync(photo);
             var (path, save) = PhotoStore.StartSave(photo, request, thumbTask);
-            var item = new BatchItem(new PendingPhoto(path, save));
+            var item = new BatchItem(new PendingPhoto(path, save), capturedAt);
             try
             {
                 item.BaseThumb = item.Thumb = await thumbTask;
@@ -877,7 +907,7 @@ namespace Caminco.Views
             item.Thumb = next;
         }
 
-        /// <summary>วาดแถบ "เสร็จ (n)" บนหน้ากล้อง และตารางรูปในหน้ารวมรูปใหม่ตามรายการปัจจุบัน</summary>
+        /// <summary>วาดแถบ "เสร็จ (n)" บนหน้ากล้อง และเลขลำดับ/รูปย่อในหน้ารวมรูปตามรายการปัจจุบัน</summary>
         private void RefreshBatch()
         {
             var count = batch.Count;
@@ -893,17 +923,9 @@ namespace Caminco.Views
             batchMenuButton.IsEnabled = count > 0;
             batchMoreButton.IsEnabled = !BatchFull;
 
-            batchGrid.Children.Clear();
-            batchGrid.RowDefinitions.Clear();
+            batchHint.IsVisible = count > 1;
             for (var i = 0; i < count; i++)
-            {
-                if (i % 3 == 0)
-                    batchGrid.RowDefinitions.Add(new(GridLength.Auto));
-                var tile = CreateTile(batch[i], i + 1);
-                Grid.SetRow(tile, i / 3);
-                Grid.SetColumn(tile, i % 3);
-                batchGrid.Children.Add(tile);
-            }
+                batch[i].Update(i + 1, ThumbSource(batch[i]));
             UpdateShutter();
         }
 
@@ -912,13 +934,13 @@ namespace Caminco.Views
             : item.Photo.Save.IsCompletedSuccessfully ? ImageSource.FromFile(item.Photo.Path)
             : null;
 
-        /// <summary>รูปย่อในหน้ารวมรูป: แตะ = เปิดหน้าแก้ไขรูปนั้น, ปุ่มถังขยะ = ลบ</summary>
-        private View CreateTile(BatchItem item, int number)
+        /// <summary>รูปย่อในหน้ารวมรูป: แตะ = เปิดหน้าแก้ไขรูปนั้น, กดค้างแล้วลาก = เรียงลำดับ, ปุ่มถังขยะ = ลบ</summary>
+        private View CreateTile()
         {
-            var image = new Image { Source = ThumbSource(item), Aspect = Aspect.AspectFill, HeightRequest = 150, BackgroundColor = Color.FromArgb("#222222") };
+            var image = new Image { Aspect = Aspect.AspectFill, HeightRequest = 150, BackgroundColor = Color.FromArgb("#222222") };
+            image.SetBinding(Image.SourceProperty, nameof(BatchItem.Source));
             var badge = new Label
             {
-                Text = number.ToString(),
                 TextColor = Colors.White,
                 FontSize = 13,
                 Padding = new Thickness(8, 2),
@@ -926,6 +948,7 @@ namespace Caminco.Views
                 HorizontalOptions = LayoutOptions.Start,
                 VerticalOptions = LayoutOptions.End
             };
+            badge.SetBinding(Label.TextProperty, nameof(BatchItem.Number));
             var delete = new Button
             {
                 ImageSource = new FontImageSource { FontFamily = "Material", Glyph = GlyphDelete, Color = Colors.White, Size = 18 },
@@ -936,18 +959,30 @@ namespace Caminco.Views
                 Padding = 0,
                 Margin = new Thickness(4),
                 HorizontalOptions = LayoutOptions.End,
-                VerticalOptions = LayoutOptions.Start,
-                Command = new Command(() => RemoveFromBatch(item))
+                VerticalOptions = LayoutOptions.Start
             };
-            SemanticProperties.SetDescription(delete, $"ลบรูปที่ {number}");
+            delete.SetBinding(SemanticProperties.DescriptionProperty, nameof(BatchItem.Number), stringFormat: "ลบรูปที่ {0}");
             var tile = new Border
             {
                 StrokeShape = new RoundRectangle { CornerRadius = 8 },
                 StrokeThickness = 0,
+                Margin = new Thickness(4),
                 Content = new Grid { Children = { image, badge, delete } }
             };
-            tile.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(async () => await OpenBatchEditorAsync(item)) });
-            SemanticProperties.SetDescription(tile, $"รูปที่ {number} แตะเพื่อดู/แก้ไข");
+            delete.Command = new Command(() =>
+            {
+                if (tile.BindingContext is BatchItem item)
+                    RemoveFromBatch(item);
+            });
+            tile.GestureRecognizers.Add(new TapGestureRecognizer
+            {
+                Command = new Command(async () =>
+                {
+                    if (tile.BindingContext is BatchItem item)
+                        await OpenBatchEditorAsync(item);
+                })
+            });
+            tile.SetBinding(SemanticProperties.DescriptionProperty, nameof(BatchItem.Number), stringFormat: "รูปที่ {0} แตะเพื่อดู/แก้ไข กดค้างแล้วลากเพื่อเรียงลำดับ");
             return tile;
         }
 
@@ -1007,6 +1042,12 @@ namespace Caminco.Views
         {
             if (busyLayer.IsVisible || editingItem != null)
                 return;
+            await ShowInBatchEditorAsync(item);
+        }
+
+        /// <summary>แสดงรูปในหน้าแก้ไข — ใช้ทั้งตอนเปิดจากหน้ารวมรูปและตอนปัดไปรูปอื่น</summary>
+        private async Task ShowInBatchEditorAsync(BatchItem item)
+        {
             editingItem = item;
             pending = item.Photo;
             editRotation = item.Rotation;
@@ -1014,11 +1055,13 @@ namespace Caminco.Views
             UpdateFilterButtons();
             SetIcon(retakeButton, GlyphDelete, "ลบรูปนี้");
             useButton.Text = "เสร็จ";
-            cropOverlay.Reset();
+            editPosition.IsVisible = batch.Count > 1;
+            editPosition.Text = $"{batch.IndexOf(item) + 1} / {batch.Count}  ·  ปัดซ้าย/ขวาเพื่อไปรูปอื่น";
             busyLayer.IsVisible = true;
             try
             {
                 await LoadPreviewAsync();
+                cropOverlay.Reset();
                 if (item.Crop is { } crop)
                     cropOverlay.Crop = crop;
                 reviewLayer.IsVisible = true;
@@ -1034,15 +1077,53 @@ namespace Caminco.Views
             }
         }
 
+        /// <summary>ปัดในหน้าแก้ไข: เก็บการแก้ไขของรูปนี้ แล้วเปิดรูปถัดไป (1) / ก่อนหน้า (-1)</summary>
+        private async Task SwipeBatchEditorAsync(int step)
+        {
+            if (editingItem is not { } item || busyLayer.IsVisible || completed || !reviewLayer.IsVisible)
+                return;
+            var index = batch.IndexOf(item) + step;
+            if (index < 0 || index >= batch.Count)
+            {
+                if (batch.Count > 1)
+                    Toast.Show(step > 0 ? "รูปสุดท้ายแล้ว" : "รูปแรกแล้ว");
+                return;
+            }
+            busyLayer.IsVisible = true;
+            try
+            {
+                StoreBatchEdit(item);
+                await RenderThumbAsync(item);
+                RefreshBatch();
+                PhotoStore.ReleaseEditPreview(item.Photo.Path);
+                await ShowInBatchEditorAsync(batch[index]);
+            }
+            catch (Exception ex)
+            {
+                // เรียกจาก event (async void): exception ที่หลุดจะทำให้แอปเด้ง
+                System.Diagnostics.Debug.WriteLine($"swipe to photo failed: {ex}");
+            }
+            finally
+            {
+                busyLayer.IsVisible = false;
+            }
+        }
+
+        /// <summary>จำการแก้ไขบนหน้าจอไว้กับรูป (ใส่จริงตอน "ใช้ n รูป")</summary>
+        private void StoreBatchEdit(BatchItem item)
+        {
+            item.Rotation = editEnabled ? editRotation : 0;
+            item.Crop = editEnabled && cropOverlay.IsCropped ? cropOverlay.Crop : null;
+            // เท่ากับฟิลเตอร์ของทั้งชุด = ไม่ได้เลือกเฉพาะ (เปลี่ยนฟิลเตอร์ทั้งชุดทีหลังแล้วรูปนี้เปลี่ยนตาม)
+            item.Filter = editFilter == batchFilter ? null : editFilter;
+        }
+
         /// <summary>"เสร็จ" ในหน้าแก้ไขของรูปในชุด: เก็บการแก้ไขไว้ (ใช้จริงตอน "ใช้ n รูป") แล้วกลับหน้ารวมรูป</summary>
         private async Task SaveBatchEditAsync()
         {
             if (editingItem is not { } item || busyLayer.IsVisible)
                 return;
-            item.Rotation = editEnabled ? editRotation : 0;
-            item.Crop = editEnabled && cropOverlay.IsCropped ? cropOverlay.Crop : null;
-            // เท่ากับฟิลเตอร์ของทั้งชุด = ไม่ได้เลือกเฉพาะ (เปลี่ยนฟิลเตอร์ทั้งชุดทีหลังแล้วรูปนี้เปลี่ยนตาม)
-            item.Filter = editFilter == batchFilter ? null : editFilter;
+            StoreBatchEdit(item);
             CloseBatchEditor();
             busyLayer.IsVisible = true;
             try
@@ -1070,12 +1151,9 @@ namespace Caminco.Views
             cropOverlay.Reset();
             SetIcon(retakeButton, GlyphRetake, "ถ่ายใหม่");
             useButton.Text = "ใช้รูปนี้";
+            editPosition.IsVisible = false;
         }
 
-        /// <summary>
-        /// "ใช้ n รูป": รอให้ทุกรูปบันทึกเสร็จ ใส่การแก้ไขของแต่ละรูป (จากต้นฉบับ) แล้วส่งทั้งชุดตามลำดับที่ถ่าย
-        /// ล้มเหลวกลางทาง: รูปที่ทำเสร็จแล้วจำผลไว้ กดใหม่จะไม่ทำซ้ำ
-        /// </summary>
         /// <summary>เมนู ⋮ ของหน้ารวมรูป</summary>
         private async Task ShowBatchMenuAsync()
         {
@@ -1100,6 +1178,10 @@ namespace Caminco.Views
             }
         }
 
+        /// <summary>
+        /// "ใช้ n รูป": รอให้ทุกรูปบันทึกเสร็จ ใส่การแก้ไขของแต่ละรูป (จากต้นฉบับ) แล้วส่งทั้งชุดตามลำดับในหน้ารวมรูป
+        /// ล้มเหลวกลางทาง: รูปที่ทำเสร็จแล้วจำผลไว้ กดใหม่จะไม่ทำซ้ำ
+        /// </summary>
         private async Task FinishBatchAsync(PdfOptions? pdf = null)
         {
             if (batch.Count == 0 || busyLayer.IsVisible || completed)
@@ -1124,6 +1206,9 @@ namespace Caminco.Views
                     }
                     results.Add(item.Result);
                 }
+                // รูปที่จะรวมเป็น PDF ไม่ต้องเปลี่ยนชื่อ (ไฟล์รูปถูกลบหลังสร้าง PDF)
+                if (pdf == null && !request.OutputPdf)
+                    results = await ApplyOrderToFilesAsync(results);
                 // ลำดับหน้าที่ผู้ใช้ลากเรียงในหน้า Export
                 Complete(pdf?.Arrange(results) ?? results);
             }
@@ -1135,6 +1220,29 @@ namespace Caminco.Views
             {
                 busyLayer.IsVisible = false;
             }
+        }
+
+        /// <summary>
+        /// ผู้ใช้เรียงรูปใหม่: แจกเวลาถ่ายของทั้งชุดใหม่ตามลำดับที่เรียง (รูปแรกได้เวลาแรกสุด) แล้วแก้ชื่อไฟล์และวันที่ของไฟล์ตาม
+        /// — แอพอื่นที่เรียงตามชื่อหรือวันที่จึงได้ลำดับเดียวกัน; ไม่ได้เรียงใหม่ = ไม่แตะไฟล์
+        /// </summary>
+        private async Task<List<PhotoResult>> ApplyOrderToFilesAsync(List<PhotoResult> results)
+        {
+            var items = batch.ToList();
+            if (!items.Zip(items.Skip(1)).Any(p => p.First.CapturedAt > p.Second.CapturedAt))
+                return results;
+
+            var times = items.Select(i => i.CapturedAt).Order().ToList();
+            // วันที่ในคลังภาพละเอียดแค่วินาที — ห่างกันอย่างน้อย 1 วินาทีจะได้ไม่เท่ากัน
+            for (var i = 1; i < times.Count; i++)
+                if (times[i] < times[i - 1].AddSeconds(1))
+                    times[i] = times[i - 1].AddSeconds(1);
+
+            // ห้ามใช้ชื่อเดิมของรูปอื่นในชุด: ลบรูปหนึ่งหลังล้มกลางทางจะไปลบไฟล์ของอีกรูป
+            var reserved = items.Select(i => i.Photo.Path).ToHashSet();
+            for (var i = 0; i < items.Count; i++)
+                items[i].Result = await PhotoStore.RetimeAsync(items[i].Result!, times[i], reserved);
+            return items.Select(i => i.Result!).ToList();
         }
 
         /// <summary>ทิ้งรูปในชุด: ไฟล์ภาพเต็ม (หลังบันทึกเสร็จ) และรูปย่อ</summary>
@@ -1165,9 +1273,37 @@ namespace Caminco.Views
         private sealed record PendingPhoto(string Path, Task<PhotoResult> Save);
 
         /// <summary>รูปหนึ่งในชุด — การแก้ไขเก็บไว้ก่อน ใส่จริงตอน "ใช้ n รูป"</summary>
-        private sealed class BatchItem(PendingPhoto photo)
+        private sealed class BatchItem(PendingPhoto photo, DateTime capturedAt) : System.ComponentModel.INotifyPropertyChanged
         {
+            private string? sourcePath;
+
+            public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
             public PendingPhoto Photo { get; } = photo;
+            /// <summary>เวลาที่ถ่ายจริง</summary>
+            public DateTime CapturedAt { get; } = capturedAt;
+            /// <summary>ลำดับในหน้ารวมรูป (1..n)</summary>
+            public int Number { get; private set; }
+            /// <summary>รูปที่แสดงในหน้ารวมรูป</summary>
+            public ImageSource? Source { get; private set; }
+
+            public void Update(int number, ImageSource? source)
+            {
+                if (Number != number)
+                {
+                    Number = number;
+                    PropertyChanged?.Invoke(this, new(nameof(Number)));
+                }
+                // ไฟล์เดิม = ไม่โหลดรูปซ้ำ (กันภาพกะพริบ)
+                var path = (source as FileImageSource)?.File;
+                if (path != sourcePath)
+                {
+                    sourcePath = path;
+                    Source = source;
+                    PropertyChanged?.Invoke(this, new(nameof(Source)));
+                }
+            }
+
             /// <summary>รูปย่อตั้งตรง ไม่มีการแก้ไข</summary>
             public string? BaseThumb { get; set; }
             /// <summary>รูปย่อตามการแก้ไขปัจจุบัน</summary>

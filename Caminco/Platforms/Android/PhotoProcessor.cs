@@ -806,6 +806,23 @@ namespace Caminco.Platforms.Android
             return true;
         }
 
+        /// <summary>เขียนวันเวลาที่ถ่ายลง EXIF — คลังภาพเรียงรูปตามค่านี้</summary>
+        public static void SetDateTaken(string path, DateTime time)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture; // ปฏิทินไทยจะได้ปี พ.ศ.
+            var date = time.ToString("yyyy:MM:dd HH:mm:ss", culture);
+            var subSecond = time.ToString("fff", culture);
+            var offset = new DateTimeOffset(time).ToString("zzz", culture);
+            var exif = new ExifInterface(path);
+            foreach (var suffix in new[] { "", "Original", "Digitized" })
+            {
+                exif.SetAttribute("DateTime" + suffix, date);
+                exif.SetAttribute("SubSecTime" + suffix, subSecond);
+                exif.SetAttribute("OffsetTime" + suffix, offset);
+            }
+            exif.SaveAttributes();
+        }
+
         /// <summary>บันทึก PDF ลงโฟลเดอร์ Download/Caminco ผ่าน MediaStore — ไม่ต้องขอสิทธิ์บน Android 10+</summary>
         public static async Task SaveToDownloadsAsync(string path)
         {

@@ -28,7 +28,8 @@ dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (sign
 ## Taking photos
 
 - **รูปเดียว (single):** shoot → review (retake / ใช้รูปนี้). The review appears about 1.2 s after the shutter; the full image keeps saving in the background while the user looks at it.
-- **หลายรูป (multiple):** the shutter is ready again right away, and full images save in the background one at a time. A thumbnail and "เสร็จ (n)" replace the close button. "เสร็จ" opens the set: delete photos, pick one filter for all, tap a photo to rotate/crop/filter just that one, "ถ่ายเพิ่ม" to go back, "ใช้ n รูป" to finish. Back with photos taken asks before discarding them. At most 20 photos per set from the main page.
+- **หลายรูป (multiple):** the shutter is ready again right away, and full images save in the background one at a time. A thumbnail and "เสร็จ (n)" replace the close button. "เสร็จ" opens the set: delete photos, pick one filter for all, tap a photo to rotate/crop/filter just that one (swipe left/right there to go to the next/previous photo; edits are kept. While zoomed in, or inside a crop frame, a drag moves the photo or frame instead), press and hold then drag to change the order, "ถ่ายเพิ่ม" to go back, "ใช้ n รูป" to finish. Back with photos taken asks before discarding them. At most 20 photos per set from the main page.
+  - **Changed order:** on "ใช้ n รูป" the set's own capture times are handed out again in the new order (first photo gets the earliest, at least 1 second apart), and each file's name (`IMG_yyyyMMdd_HHmmss_fff.jpg`), modified date and EXIF date are set to match, so sorting by name or by date gives the same order. The date printed on a photo (footer stamp) stays the real capture time. If the order was not changed, or the set becomes a PDF, files are not touched.
 - **Document filters** (shown when "แก้ไขรูปหลังถ่าย" is on):
 
   | Filter | Result |
@@ -180,7 +181,7 @@ adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es 
 | `PHOTO_FILTER` | string, the filter actually applied (`NONE`, `DOCUMENT`, `GRAYSCALE`, `BLACK_WHITE`); may differ from `FILTER` if the user changed it |
 | extra `data` (Bitmap) | Thumbnail, only for `IMAGE_CAPTURE` without `output` (the standard Android contract) |
 | `PHOTO_COUNT` | int, number of photos (always set; `1` without `MULTIPLE`) |
-| `PHOTO_URIS` | string[], every photo in shooting order; `ClipData` holds the same Uris with the same read grant |
+| `PHOTO_URIS` | string[], every photo in shooting order, or the order the user dragged them into; `ClipData` holds the same Uris with the same read grant |
 | `PHOTO_WIDTHS`, `PHOTO_HEIGHTS` | int[], per photo |
 | `PHOTO_FILTERS` | string[], per photo (a single photo's filter can differ from the set's) |
 

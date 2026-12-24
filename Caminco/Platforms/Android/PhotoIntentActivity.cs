@@ -94,7 +94,7 @@ namespace Caminco.Platforms.Android
             return data;
         }
 
-        /// <summary>ข้อมูลของทุกรูป (ตามลำดับที่ถ่าย) — มีทั้งโหมดรูปเดียวและหลายรูป แอพที่เรียกอ่านแบบเดียวกันได้</summary>
+        /// <summary>ข้อมูลของทุกรูป (ตามลำดับที่ถ่าย หรือที่ผู้ใช้เรียงใหม่) — มีทั้งโหมดรูปเดียวและหลายรูป แอพที่เรียกอ่านแบบเดียวกันได้</summary>
         private static void PutAllPhotos(Intent data, IReadOnlyList<PhotoResult> photos, IReadOnlyList<global::Android.Net.Uri> uris)
         {
             data.PutExtra(PhotoIntentContract.ExtraPhotoCount, photos.Count);

@@ -188,6 +188,24 @@ namespace Caminco.Services
         }
 
         /// <summary>
+        /// ตั้งเวลาของรูปใหม่ (ผู้ใช้เรียงลำดับรูปในชุด): ชื่อไฟล์ EXIF และวันที่แก้ไขไฟล์ — ภาพไม่ถูกบีบอัดซ้ำ
+        /// </summary>
+        /// <param name="reserved">path ที่ห้ามใช้ แม้ไม่มีไฟล์อยู่แล้ว</param>
+        public static Task<PhotoResult> RetimeAsync(PhotoResult photo, DateTime time, IReadOnlySet<string> reserved) => Task.Run(() =>
+        {
+            var directory = Path.GetDirectoryName(photo.FilePath)!;
+            string path;
+            while (File.Exists(path = Path.Combine(directory, $"IMG_{time:yyyyMMdd_HHmmss_fff}.jpg")) || reserved.Contains(path))
+                time = time.AddMilliseconds(1);
+#if ANDROID
+            Platforms.Android.PhotoProcessor.SetDateTaken(photo.FilePath, time);
+#endif
+            File.SetLastWriteTime(photo.FilePath, time);
+            File.Move(photo.FilePath, path);
+            return photo with { FilePath = path, TakenAt = time };
+        });
+
+        /// <summary>
         /// ลบรูปชั่วคราวที่เก่ากว่า 1 วัน — รูปที่ส่งให้แอพอื่นแบบไม่เก็บประวัติลบทันทีไม่ได้
         /// (แอพที่เรียกอาจยังอ่านอยู่) จึงลบทีหลัง
         /// </summary>

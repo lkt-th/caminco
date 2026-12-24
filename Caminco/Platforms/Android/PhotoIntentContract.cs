@@ -46,7 +46,7 @@ namespace Caminco.Platforms.Android
     ///   PHOTO_WIDTH / PHOTO_HEIGHT  int
     ///   PHOTO_MIME_TYPE     string  image/jpeg
     ///   PHOTO_FILTER        string  ฟิลเตอร์ที่ใส่ในรูปจริง (ผู้ใช้อาจเปลี่ยนจากที่ขอ) NONE / DOCUMENT / GRAYSCALE / BLACK_WHITE
-    ///   (ค่าข้างบนเป็นของรูปแรก — ทุกรูปตามลำดับที่ถ่าย ทั้งโหมดรูปเดียวและหลายรูป:)
+    ///   (ค่าข้างบนเป็นของรูปแรก — ทุกรูปตามลำดับที่ถ่าย หรือที่ผู้ใช้เรียงใหม่ ทั้งโหมดรูปเดียวและหลายรูป:)
     ///   ClipData            Uri ทุกรูป (สิทธิ์อ่านชั่วคราวเหมือน data)
     ///   PHOTO_COUNT         int
     ///   PHOTO_URIS          string[]

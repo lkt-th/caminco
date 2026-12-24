@@ -4,6 +4,7 @@ namespace Caminco.Controls
     /// กรอบครอบตัดวางทับรูป (รูปแสดงแบบ AspectFit ในพื้นที่เดียวกัน) — ลากมุมเพื่อปรับขนาด ลากในกรอบเพื่อย้าย
     /// <see cref="Crop"/> เป็นสัดส่วน 0..1 ของรูป (ไม่ขึ้นกับขนาดจอ)
     /// ซูม: บีบ/ถ่างสองนิ้ว (เลื่อนไปพร้อมกัน), แตะสองครั้ง = ซูม/กลับขนาดเดิม, ลากนิ้วเดียวนอกกรอบ = เลื่อนรูปที่ซูมอยู่
+    /// ปัดซ้าย/ขวานิ้วเดียวตอนไม่ได้ซูม (นอกกรอบที่ครอบตัดไว้) = <see cref="Swiped"/>
     /// รูปจริง (<see cref="ZoomTarget"/>) ถูกขยาย/เลื่อนด้วย Scale/Translation ให้ตรงกับที่วาดกรอบ
     /// </summary>
     public class CropOverlay : GraphicsView, IDrawable
@@ -15,6 +16,8 @@ namespace Caminco.Controls
         private const float DoubleTapZoom = 2.5f;
         /// <summary>ขยับน้อยกว่านี้ (px) และสั้นกว่า <see cref="TapMaxDuration"/> = แตะ</summary>
         private const float TapSlop = 12;
+        /// <summary>ระยะปัดแนวนอนขั้นต่ำ</summary>
+        private const float SwipeDistance = 60;
         private static readonly TimeSpan TapMaxDuration = TimeSpan.FromMilliseconds(250);
         private static readonly TimeSpan DoubleTapInterval = TimeSpan.FromMilliseconds(300);
 
@@ -40,10 +43,16 @@ namespace Caminco.Controls
         private PointF touchDownPoint;
         private bool movedSinceDown;
         private bool multiTouchSinceDown;
+        /// <summary>นิ้วที่ลงไม่ได้ลากกรอบ/เลื่อนรูป — อาจเป็นการปัด</summary>
+        private bool canSwipe;
+        private PointF lastPoint;
         private DateTime lastTapAt;
         private PointF lastTapPoint;
 
         public event EventHandler? CropChanged;
+
+        /// <summary>ปัดเปลี่ยนรูป: 1 = ปัดซ้าย (รูปถัดไป), -1 = ปัดขวา (รูปก่อนหน้า)</summary>
+        public event EventHandler<int>? Swiped;
 
         public CropOverlay()
         {
@@ -52,7 +61,11 @@ namespace Caminco.Controls
             StartInteraction += OnStart;
             DragInteraction += OnDrag;
             EndInteraction += OnEnd;
-            CancelInteraction += (_, _) => mode = DragMode.None;
+            CancelInteraction += (_, _) =>
+            {
+                mode = DragMode.None;
+                canSwipe = false;
+            };
         }
 
         /// <summary>view ของรูปที่ต้องขยาย/เลื่อนตามการซูม (อยู่ในพื้นที่เดียวกับ overlay)</summary>
@@ -201,13 +214,14 @@ namespace Caminco.Controls
         private void OnStart(object? sender, TouchEventArgs e)
         {
             mode = DragMode.None;
+            canSwipe = false;
             var image = ImageRect(ViewBounds);
             if (image.Width <= 0 || e.Touches.Length == 0)
                 return;
 
             var p = e.Touches[0];
             touchDownAt = DateTime.UtcNow;
-            touchDownPoint = p;
+            touchDownPoint = lastPoint = p;
             movedSinceDown = false;
             multiTouchSinceDown = e.Touches.Length > 1;
 
@@ -233,6 +247,7 @@ namespace Caminco.Controls
             {
                 if (IsZoomed)
                     mode = DragMode.Pan;
+                canSwipe = mode == DragMode.None;
                 return;
             }
 
@@ -255,6 +270,7 @@ namespace Caminco.Controls
                 mode = DragMode.Move;
             else if (IsZoomed)
                 mode = DragMode.Pan;
+            canSwipe = mode == DragMode.None;
         }
 
         private static float Distance(PointF a, PointF b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
@@ -266,6 +282,7 @@ namespace Caminco.Controls
                 Crop = cropAtStart;
             mode = DragMode.Pinch;
             multiTouchSinceDown = true;
+            canSwipe = false;
             pinchDistance = Math.Max(1, Distance(touches[0], touches[1]));
             pinchCenter = new PointF((touches[0].X + touches[1].X) / 2, (touches[0].Y + touches[1].Y) / 2);
             zoomAtStart = zoom;
@@ -301,12 +318,19 @@ namespace Caminco.Controls
                 lastTapAt = DateTime.UtcNow;
                 lastTapPoint = touchDownPoint;
             }
+
+            var dx = lastPoint.X - touchDownPoint.X;
+            var dy = lastPoint.Y - touchDownPoint.Y;
+            if (canSwipe && MathF.Abs(dx) >= SwipeDistance && MathF.Abs(dx) > 2 * MathF.Abs(dy))
+                Swiped?.Invoke(this, dx < 0 ? 1 : -1);
+            canSwipe = false;
         }
 
         private void OnDrag(object? sender, TouchEventArgs e)
         {
             if (e.Touches.Length == 0)
                 return;
+            lastPoint = e.Touches[0];
             if (Distance(e.Touches[0], touchDownPoint) > TapSlop)
                 movedSinceDown = true;
 

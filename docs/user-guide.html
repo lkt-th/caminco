@@ -333,7 +333,7 @@ figcaption{font-size:13.5px;color:var(--muted);text-align:center;margin-top:8px;
 <h3>ถ่ายหลายรูป</h3>
 <ol><li>เลือก <span class="ui">หลายรูป</span> แล้วแตะชัตเตอร์ต่อเนื่องได้เลย จอจะวาบสีขาวทุกครั้งที่ถ่าย</li><li>แตะ <span class="ui">เสร็จ (n)</span> เพื่อไปหน้ารวมรูป</li><li>ตรวจและจัดการรูปในชุด</li><li>แตะ <span class="ui">ใช้ n รูป</span> เพื่อเก็บทั้งหมด หรือใช้เมนู ⋮ เพื่อ<a href="#pdf">รวมเป็น PDF</a></li></ol>
 <div class="fig"><figure><div class="ph dk" style="height:450px" role="img" aria-label="ภาพจำลองหน้ารวมรูป แสดงรูป 3 รูป แถบฟิลเตอร์ และปุ่มใช้ 3 รูป">
-<div class="bar three" style="top:32px;height:42px;padding:0 10px"><span style="white-space:nowrap"><svg class="ic"><use href="#i-back"/></svg> ถ่ายเพิ่ม</span><b class="c" style="font-size:13px">3 รูป</b><span style="text-align:right"><svg class="ic big"><use href="#i-more"/></svg></span></div>
+<div class="bar three" style="top:32px;height:42px;padding:0 10px"><span style="white-space:nowrap"><svg class="ic"><use href="#i-back"/></svg> ถ่ายเพิ่ม</span><b class="c" style="font-size:13px;line-height:1.25">3 รูป<br><small style="font-size:8px;font-weight:400;white-space:nowrap">กดค้างแล้วลากเพื่อเรียงลำดับ</small></b><span style="text-align:right"><svg class="ic big"><use href="#i-more"/></svg></span></div>
 <div class="three abs" style="top:86px;left:10px;right:10px;gap:7px">
 <div class="doc tile"><i></i><i></i><i></i><i></i><i></i><span class="del"><svg class="ic"><use href="#i-del"/></svg></span><span class="no">1</span></div>
 <div class="doc tile"><i></i><i></i><i></i><i></i><i></i><span class="del"><svg class="ic"><use href="#i-del"/></svg></span><span class="no">2</span></div>
@@ -345,12 +345,18 @@ figcaption{font-size:13.5px;color:var(--muted);text-align:center;margin-top:8px;
 <ol class="legend">
 <li><b>ถ่ายเพิ่ม</b> กลับไปถ่ายต่อในชุดเดิม</li>
 <li><b>เมนู ⋮</b> Export เป็น PDF</li>
-<li><b>แตะที่รูป</b> ดูหรือแก้ไขเฉพาะรูปนั้น แล้วแตะ “เสร็จ” เพื่อเก็บการแก้ไข หรือ “ลบรูปนี้”</li>
+<li><b>แตะที่รูป</b> ดูหรือแก้ไขเฉพาะรูปนั้น แล้วแตะ “เสร็จ” เพื่อเก็บการแก้ไข หรือ “ลบรูปนี้” <b>กดรูปค้างไว้แล้วลาก</b> เพื่อเรียงลำดับใหม่</li>
 <li><b>ถังขยะ</b> ลบรูปนั้นออกจากชุดทันที</li>
 <li><b>ฟิลเตอร์</b> ใช้กับทั้งชุด ยกเว้นรูปที่เลือกฟิลเตอร์แยกไว้เอง มีเมื่อเปิด “แก้ไขรูปหลังถ่าย”</li>
 <li><b>ใช้ n รูป</b> เก็บทุกรูปลงประวัติ</li>
 </ol></div>
-<ul><li>ถ่ายได้สูงสุด 20 รูปต่อชุด เมื่อครบแล้วหน้ารวมรูปจะเปิดเอง</li><li>เมื่อเริ่มถ่ายชุดแล้ว ปุ่มสลับรูปเดียว / หลายรูปจะซ่อนไว้</li><li>กดย้อนกลับจากกล้องเมื่อมีรูปในชุด แอปจะถามก่อน เลือก <span class="ui">ทิ้ง</span> เพื่อลบทั้งชุด หรือ <span class="ui">ถ่ายต่อ</span></li><li>กดย้อนกลับขณะแก้ไขรูปในชุด การแก้ไขครั้งนั้นจะไม่ถูกเก็บ</li></ul>
+<ul><li>ถ่ายได้สูงสุด 20 รูปต่อชุด เมื่อครบแล้วหน้ารวมรูปจะเปิดเอง</li><li>เมื่อเริ่มถ่ายชุดแล้ว ปุ่มสลับรูปเดียว / หลายรูปจะซ่อนไว้</li><li>กดย้อนกลับจากกล้องเมื่อมีรูปในชุด แอปจะถามก่อน เลือก <span class="ui">ทิ้ง</span> เพื่อลบทั้งชุด หรือ <span class="ui">ถ่ายต่อ</span></li><li>กดย้อนกลับขณะแก้ไขรูปในชุด การแก้ไขของรูปที่เปิดอยู่จะไม่ถูกเก็บ</li></ul>
+<h3>ปัดเพื่อแก้ไขรูปถัดไป</h3>
+<p>ในหน้าแก้ไขรูปของชุด ปัดซ้ายเพื่อไปรูปถัดไป ปัดขวาเพื่อกลับรูปก่อนหน้า การแก้ไขของรูปเดิมถูกเก็บให้เอง ตัวเลขใต้รูป เช่น “2 / 5” บอกว่าอยู่รูปที่เท่าไร</p>
+<ul><li>ถ้าซูมอยู่ การลากจะเลื่อนภาพแทน แตะสองครั้งเพื่อกลับขนาดเดิมก่อนแล้วจึงปัด</li><li>ถ้าครอบตัดไว้ การลากในกรอบจะย้ายกรอบ ให้ปัดนอกกรอบแทน</li></ul>
+<h3>เรียงลำดับรูปในชุด</h3>
+<p>กดรูปค้างไว้แล้วลากไปยังตำแหน่งที่ต้องการ เลขบนรูปจะเปลี่ยนตาม เมื่อแตะ <span class="ui">ใช้ n รูป</span> แอปจะแก้ชื่อไฟล์และวันเวลาของไฟล์ให้ตรงกับลำดับใหม่ เมื่อเรียงตามชื่อหรือวันที่ในแอปอื่นจึงได้ลำดับเดียวกัน</p>
+<ul><li>แอปนำเวลาถ่ายของรูปในชุดเดียวกันมาแจกใหม่ รูปแรกได้เวลาแรกสุด และแต่ละรูปห่างกันอย่างน้อย 1 วินาที</li><li>วันเวลาที่พิมพ์ลงบนรูปยังเป็นเวลาที่ถ่ายจริง จึงอาจไม่ตรงกับวันเวลาของไฟล์</li><li>ถ้าไม่ได้เปลี่ยนลำดับ ชื่อและวันเวลาของไฟล์จะคงเดิม</li><li>ในประวัติ รูปสุดท้ายของชุดอยู่บนสุด</li></ul>
 </section>
 
 <section id="edit">
@@ -568,7 +574,7 @@ scanLauncher.launch(Intent("th.co.inisis.caminco.SCAN").apply {
 <tr><td><code>data</code>, <code>PHOTO_URI</code></td><td><code>content://</code> ของรูปแรก พร้อมสิทธิ์อ่านชั่วคราว หรือ <code>output</code> ที่ส่งมา</td></tr>
 <tr><td><code>PHOTO_WIDTH</code>, <code>PHOTO_HEIGHT</code></td><td>ขนาดรูปแรกเมื่อตั้งตรง</td></tr>
 <tr><td><code>PHOTO_MIME_TYPE</code>, <code>PHOTO_FILTER</code></td><td><code>image/jpeg</code> และฟิลเตอร์ที่ใช้จริง</td></tr>
-<tr><td><code>PHOTO_COUNT</code>, <code>PHOTO_URIS</code></td><td>จำนวนรูป และ Uri ทุกรูปตามลำดับที่ถ่าย (มีใน <code>ClipData</code> ด้วย)</td></tr>
+<tr><td><code>PHOTO_COUNT</code>, <code>PHOTO_URIS</code></td><td>จำนวนรูป และ Uri ทุกรูปตามลำดับที่ถ่าย หรือลำดับที่ผู้ใช้เรียงใหม่ (มีใน <code>ClipData</code> ด้วย)</td></tr>
 <tr><td><code>PHOTO_WIDTHS</code>, <code>PHOTO_HEIGHTS</code>, <code>PHOTO_FILTERS</code></td><td>ข้อมูลของแต่ละรูป</td></tr>
 <tr><td><code>PDF_URI</code>, <code>PDF_PAGE_COUNT</code></td><td>เมื่อขอ PDF: Uri ของไฟล์ (เหมือน <code>data</code>) และจำนวนหน้า โดยไม่มี <code>PHOTO_*</code></td></tr>
 </tbody></table></div>

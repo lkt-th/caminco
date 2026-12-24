@@ -425,7 +425,7 @@ namespace Caminco.Views
                 }
                 else if (photos is { Count: > 0 })
                 {
-                    // ตามลำดับที่ถ่าย — รูปล่าสุดอยู่บนสุดของประวัติ
+                    // ตามลำดับที่ถ่าย (หรือที่ผู้ใช้เรียงใหม่) — รูปสุดท้ายอยู่บนสุดของประวัติ
                     foreach (var photo in photos)
                         ScanHistory.AddPhoto(photo); // Changed -> Reload
                     LastResult = History.FirstOrDefault();
