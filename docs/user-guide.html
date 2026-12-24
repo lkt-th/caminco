@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือการใช้งาน Caminco</title>
+<meta name="description" content="คู่มือการใช้งานแอป Caminco: สแกน Barcode / QR Code ถ่ายรูปเอกสาร และรวมรูปเป็น PDF">
+<style>
+:root{color-scheme:light;--bg:#F3F5F7;--surface:#fff;--line:#DDE3E8;--text:#1B2631;--muted:#566370;--accent:#0E6F7E;--soft:#E3F3F6;--warn:#9A4B00;--warnbg:#FFF3E4}
+@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10171C;--surface:#18222A;--line:#2C3A44;--text:#E4EAEE;--muted:#9FB0BC;--accent:#6FD3E3;--soft:#17343B;--warn:#FFB870;--warnbg:#38270F}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.75 Prompt,"Noto Sans Thai","Leelawadee UI",Thonburi,sans-serif;overflow-wrap:break-word}
+a{color:var(--accent)}
+.totoc{display:none}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:12px;top:12px;background:var(--surface);padding:8px 14px;z-index:9}
+.ic{width:1.35em;height:1.35em;vertical-align:-.3em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1240px;margin:auto}
+.side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:26px 12px 26px 22px;border-right:1px solid var(--line)}
+.brand{display:flex;gap:12px;align-items:center;margin:0 0 18px 8px;font-weight:600;font-size:18px;line-height:1.3}
+.brand small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.logo{border-radius:22%;flex:none}
+.side ol{list-style:none;margin:0;padding:0;counter-reset:n}
+.side li{counter-increment:n;margin:0}
+.side a{display:flex;gap:8px;padding:5px 10px;border-radius:8px;border-left:3px solid transparent;color:var(--text);text-decoration:none;font-size:14.5px;line-height:1.5}
+.side a::before{content:counter(n);color:var(--muted);min-width:1.5em;text-align:right}
+.side a:hover{background:var(--soft)}
+.side a[aria-current=true]{background:var(--soft);border-left-color:var(--accent);color:var(--accent);font-weight:600}
+main{padding:36px 44px 90px;min-width:0;counter-reset:s}
+main>section{padding-bottom:34px;counter-increment:s}
+main>section:focus{outline:none}
+h1,h2,h3{font-weight:600;line-height:1.4;text-wrap:balance}
+h1{font-size:34px;margin:0}
+h2{font-size:26px;margin:22px 0 10px;padding-top:26px;border-top:1px solid var(--line)}
+h2::before{content:counter(s) ". ";color:var(--accent)}
+h3{font-size:19px;margin:30px 0 6px}
+p,ul,ol{max-width:74ch}
+li{margin:4px 0}
+.hero{display:flex;gap:22px;align-items:center;margin-bottom:18px}
+.hero p{margin:4px 0 0;color:var(--muted)}
+.tw{overflow-x:auto;margin:14px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 14px;border-bottom:1px solid var(--line)}
+tbody tr:last-child>*{border-bottom:0}
+thead th{background:var(--soft);white-space:nowrap}
+th,b{font-weight:600}
+tbody th{min-width:9.5em}
+.ui{font-weight:600;background:var(--soft);border-radius:6px;padding:1px 7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.note,.warn{max-width:74ch;margin:14px 0;padding:11px 16px;border-radius:10px;background:var(--soft)}
+.warn{background:var(--warnbg)}
+.note>b:first-child{color:var(--accent)}
+.warn>b:first-child{color:var(--warn)}
+code,pre{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:.9em}
+code{background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:#11181F;color:#E4EAEE;padding:15px 18px;border-radius:12px;overflow:auto;line-height:1.55}
+pre code{background:none;padding:0;overflow-wrap:normal}
+
+/* ภาพจำลองหน้าจอ */
+.fig{display:flex;gap:30px;align-items:flex-start;margin:20px 0 26px;flex-wrap:wrap}
+.fig>.tw{flex:1 1 320px;min-width:0;margin:0}
+figure{margin:0;flex:none}
+figcaption{font-size:13.5px;color:var(--muted);text-align:center;margin-top:8px;max-width:264px}
+.legend{flex:1 1 300px;margin:0;padding:0;list-style:none;counter-reset:k}
+.legend li{counter-increment:k;position:relative;padding:0 0 9px 38px;margin:0}
+.legend li::before{content:counter(k);position:absolute;left:0;top:2px}
+.legend li::before,.k{width:24px;height:24px;border-radius:50%;background:#C2410C;color:#fff;font-weight:600;font-size:13px;line-height:24px;text-align:center}
+.k{position:absolute;z-index:5;box-shadow:0 0 0 2px #fff}
+.ph{position:relative;width:264px;height:540px;border:7px solid #0E1419;border-radius:30px;overflow:hidden;background:#F3F5F7;color:#1B2631;font-size:11px;line-height:1.45}
+.ph.dk{background:#0b0f12;color:#fff}
+.abs{position:absolute}
+.ph .bar{position:absolute;left:0;right:0;background:rgba(0,0,0,.6)}
+.ph .head{top:32px;height:56px;padding:0 10px;justify-content:space-between}
+.ph .top{background:#117A8B;color:#fff;height:62px;padding:28px 14px 0;font-size:15px;font-weight:600;display:flex;justify-content:space-between}
+.ph .card{background:#fff;border:1px solid #E4E8EC;border-radius:12px;padding:10px;margin:8px 12px}
+.ph .row{display:flex;gap:9px;align-items:center}
+.ph .chip{width:30px;height:30px;border-radius:9px;background:#E8F6F8;color:#117A8B;display:grid;place-items:center;flex:none}
+.ph .mut{color:#5F6B76;font-size:10px;font-weight:400}
+.ph .btns{display:flex;gap:6px;margin-top:8px}
+.ph .btn{flex:1;text-align:center;border-radius:9px;padding:6px 4px;background:#DDF1F4;color:#0E6F7E;font-weight:600;white-space:nowrap}
+.ph .btn.p{background:#117A8B;color:#fff}
+.ph .btn.d{background:#0C5C69;color:#fff}
+.ph .c{text-align:center}
+.ph .big{font-size:15px}
+.ph .scene{position:absolute;inset:0;background:linear-gradient(160deg,#6d6152,#3c342b)}
+.ph .label{position:absolute;left:46px;top:205px;width:158px;height:94px;background:#fdfdfb;border-radius:5px;color:#222;padding:8px 10px;transform:rotate(-3deg);font-size:9px}
+.ph .bars{height:42px;margin:3px 0;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 5px,#111 5px 6px,#fff 6px 8px,#111 8px 12px,#fff 12px 14px)}
+.ph .doc{position:relative;background:#fff;color:#444;border-radius:3px;padding:10px;font-size:8px}
+.ph .doc.abs{position:absolute}
+.ph .doc i{display:block;height:4px;background:#c4c9cd;margin:6px 0;border-radius:2px}
+.ph .doc i:nth-of-type(even){width:70%}
+.ph .zoom{position:absolute;left:24px;right:24px;height:42px;border-radius:21px;background:rgba(0,0,0,.6);display:flex;align-items:center;gap:10px;padding:0 16px}
+.ph .trk{flex:1;height:3px;background:linear-gradient(90deg,#17A2B8 34%,#888 34%);position:relative}
+.ph .trk::after{content:"";position:absolute;left:34%;top:-4px;width:11px;height:11px;border-radius:50%;background:#fff;margin-left:-5px}
+.ph .exp{position:absolute;right:8px;top:158px;width:32px;height:172px;border-radius:16px;background:rgba(0,0,0,.6);text-align:center;padding-top:8px}
+.ph .exp::after{content:"";position:absolute;left:14px;top:38px;width:3px;height:104px;background:linear-gradient(#888 50%,#17A2B8 50%)}
+.ph .exp::before{content:"";position:absolute;left:10px;top:84px;width:11px;height:11px;border-radius:50%;background:#fff;z-index:1}
+.ph .exp span{position:absolute;bottom:5px;left:0;right:0}
+.ph .two{display:grid;grid-template-columns:1fr 1fr}
+.ph .three{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}
+.ph .fl{position:absolute;left:0;right:0;display:flex;gap:4px;justify-content:center;font-size:10px}
+.ph .fl span{border:1px solid #7d878e;border-radius:12px;padding:3px 7px;white-space:nowrap}
+.ph .fl .on{background:#117A8B;border-color:#17A2B8}
+.ph .sw{width:28px;height:16px;border-radius:8px;background:#aab3b9;position:relative;flex:none;margin-left:auto}
+.ph .sw::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.ph .hd{font-weight:600;color:#5F6B76;margin:10px 16px 0}
+.ph .set .row+.row{margin-top:9px;padding-top:9px;border-top:1px solid #E4E8EC}
+.ph .tile{position:relative;height:96px}
+.ph .tile .del{position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center}
+.ph .tile .no{position:absolute;left:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;padding:1px 7px;font-size:10px}
+
+@media (max-width:900px){
+ .layout{display:block}
+ .totoc{display:block;position:fixed;right:14px;bottom:18px;z-index:8;background:#0E6F7E;color:#fff;text-decoration:none;font-size:14px;padding:9px 16px;border-radius:22px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+ .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:22px 18px}
+ .side ol{columns:2;column-gap:10px}
+ .side li{break-inside:avoid}
+ main{padding:24px 18px 70px}
+ h1{font-size:27px}
+ h2{font-size:23px}
+}
+@media (max-width:520px){.side ol{columns:1}.fig{justify-content:center}.hero .logo{width:60px;height:60px}}
+@media print{
+ .side,.skip,.totoc{display:none}
+ .layout{display:block}
+ main{padding:0}
+ body{background:#fff;font-size:11pt}
+ .fig,tr,.note,.warn,pre{break-inside:avoid}
+ h2,h3{break-after:avoid}
+ .ph,.ph *,.k,.legend li::before,thead th{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ pre{white-space:pre-wrap}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 0 10h-3M8 12h8"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M4 6v12M8 6v12M12 6v12M15 6v12M20 6v12"/></symbol>
+<symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9v6M12 9v6M16 9v6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+<symbol id="i-aimoff" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4 4l16 16"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M6 6l.5.5M17.5 17.5l.5.5M18 6l-.5.5M6.500 17.500L6 18"/></symbol>
+<symbol id="i-flash" viewBox="0 0 24 24"><path d="M9 3h8l-3 6h3l-7 12v-8H8V8M4 4l16 16"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-del" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M5 4v5h5M5.500 9A8 8 0 1 1 4 14"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M19 4v5h-5M18.500 9A8 8 0 1 0 20 14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 17l4-5 3 3 2-2 3 4"/></symbol>
+<symbol id="i-top" viewBox="0 0 24 24"><path d="M4 4h16M12 20V9M8 13l4-4 4 4"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M8 11l4 4 4-4"/></symbol>
+<symbol id="i-logo" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1499AE"/><path d="M361.700 167.300A138 138 0 1 0 361.700 344.700" fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round"/><path d="M174 198v116M207 198v116M246 198v116M279 198v116M318 198v116" stroke="#fff" stroke-width="12"/><rect x="170" y="246" width="262" height="20" rx="10" fill="#FF8A1F"/></symbol>
+</svg>
+
+<a class="skip" href="#overview">ข้ามไปเนื้อหา</a>
+<div class="layout">
+<nav class="side" id="toc" aria-label="สารบัญ">
+<div class="brand"><svg class="logo" width="44" height="44" aria-hidden="true"><use href="#i-logo"/></svg><span>Caminco<small>คู่มือการใช้งาน</small></span></div>
+<ol>
+<li><a href="#overview">ภาพรวมและเริ่มต้นใช้งาน</a></li>
+<li><a href="#home">หน้าแรก</a></li>
+<li><a href="#scan">สแกนด้วยกล้อง</a></li>
+<li><a href="#aim">โหมดเล็งเป้า (AIM)</a></li>
+<li><a href="#scanfile">สแกนจากภาพและ PDF</a></li>
+<li><a href="#formats">ชนิดโค้ดที่รองรับ</a></li>
+<li><a href="#photo">ถ่ายรูป</a></li>
+<li><a href="#edit">แก้ไขรูปและฟิลเตอร์เอกสาร</a></li>
+<li><a href="#pdf">สร้าง PDF</a></li>
+<li><a href="#stamp">ข้อความและวันที่บนรูป</a></li>
+<li><a href="#viewer">ดูรูปเต็มจอ</a></li>
+<li><a href="#history">ประวัติและที่เก็บไฟล์</a></li>
+<li><a href="#settings">ตั้งค่า</a></li>
+<li><a href="#workflows">ตัวอย่างการใช้งานจริง</a></li>
+<li><a href="#trouble">แก้ปัญหา</a></li>
+<li><a href="#faq">คำถามที่พบบ่อย</a></li>
+<li><a href="#intent">สำหรับนักพัฒนา</a></li>
+</ol>
+</nav>
+
+<main>
+<header class="hero"><svg class="logo" width="84" height="84" aria-hidden="true"><use href="#i-logo"/></svg><div><h1><span style="white-space:nowrap">คู่มือการใช้งาน</span> Caminco</h1><p>สแกน Barcode / QR Code ถ่ายรูปเอกสาร และรวมรูปเป็น PDF<br>อ้างอิงเวอร์ชัน 1.3.0 รวมปุ่ม AIM บนหน้าสแกน · ปรับปรุง 24 ธันวาคม 2026</p></div></header>
+
+<section id="overview">
+<h2>ภาพรวมและเริ่มต้นใช้งาน</h2>
+<div class="tw"><table><thead><tr><th>อยากทำอะไร</th><th>ทำอย่างไร</th><th>อ่านต่อ</th></tr></thead><tbody>
+<tr><td>สแกนโค้ดด้วยกล้อง</td><td>หน้าแรก → <span class="ui">สแกน</span></td><td><a href="#scan">สแกนด้วยกล้อง</a></td></tr>
+<tr><td>อ่านโค้ดจากรูปหรือ PDF ที่มีอยู่</td><td>ลูกศรข้างปุ่ม <span class="ui">สแกน</span></td><td><a href="#scanfile">สแกนจากภาพและ PDF</a></td></tr>
+<tr><td>ถ่ายรูปหรือถ่ายเอกสาร</td><td>หน้าแรก → <span class="ui">ถ่ายรูป</span></td><td><a href="#photo">ถ่ายรูป</a></td></tr>
+<tr><td>ทำเอกสารหลายแผ่นเป็น PDF ไฟล์เดียว</td><td>ถ่ายแบบ <span class="ui">หลายรูป</span> → <span class="ui">เสร็จ</span> → ⋮ → <span class="ui">Export เป็น PDF</span></td><td><a href="#pdf">สร้าง PDF</a></td></tr>
+<tr><td>ใส่ชื่อบริษัทหรือวันที่บนรูป</td><td>⋮ → <span class="ui">ตั้งค่า</span> → ข้อความบนรูป</td><td><a href="#stamp">ข้อความและวันที่บนรูป</a></td></tr>
+<tr><td>ดูผลหรือรูปเก่า</td><td>แตะรายการในประวัติที่หน้าแรก</td><td><a href="#history">ประวัติ</a></td></tr>
+</tbody></table></div>
+<h3>เครื่องที่ใช้ได้</h3>
+<ul><li>Android 10 ขึ้นไป และมีกล้องหลัง</li><li>การเปิด PDF ที่ตั้งรหัสผ่านต้องใช้ Android 12 ขึ้นไป และอัปเดตระบบของ Google Play แล้ว</li></ul>
+<h3>เปิดใช้ครั้งแรก</h3>
+<ol><li>เปิดแอป แล้วแตะ <span class="ui">สแกน</span> หรือ <span class="ui">ถ่ายรูป</span></li><li>เมื่อ Android ถามสิทธิ์ใช้กล้อง ให้เลือกอนุญาต</li><li>กล้องจะเปิดขึ้นและใช้งานได้ทันที</li></ol>
+<div class="note"><b>เผลอกดไม่อนุญาต:</b> ไปที่ตั้งค่าของเครื่อง → แอป → Caminco → สิทธิ์ → กล้อง แล้วเลือกอนุญาต ส่วนการเลือกภาพหรือ PDF มาสแกนใช้ตัวเลือกไฟล์ของระบบ จึงไม่ต้องให้สิทธิ์เข้าถึงคลังภาพ</div>
+</section>
+
+<section id="home">
+<h2>หน้าแรก</h2>
+<div class="fig"><figure><div class="ph" role="img" aria-label="ภาพจำลองหน้าแรก แสดงการ์ดผลล่าสุด ประวัติ ปุ่มสแกน และปุ่มถ่ายรูป">
+<div class="top"><span>Caminco</span><svg class="ic"><use href="#i-more"/></svg></div>
+<div class="card"><div class="row"><span class="chip"><svg class="ic"><use href="#i-link"/></svg></span><div><div class="mut">ผลการสแกนล่าสุด</div><div class="mut">QR Code · วันนี้ 14:32</div></div></div><div style="font-size:13px;font-weight:600;margin-top:7px">https://example.com/p/885</div><div class="btns"><span class="btn">คัดลอก</span><span class="btn">แชร์</span><span class="btn">เปิดลิงก์</span></div></div>
+<div class="row" style="margin:12px 16px 0;justify-content:space-between"><b style="font-size:13px">ประวัติ</b><span class="mut">3 รายการ</span></div>
+<div class="card row"><span class="chip"><svg class="ic"><use href="#i-link"/></svg></span><div>https://example.com/p/885<div class="mut">QR Code · วันนี้ 14:32</div></div></div>
+<div class="card row"><span class="chip"><svg class="ic"><use href="#i-code"/></svg></span><div>8851234567898<div class="mut">EAN-13 · วันนี้ 14:28</div></div></div>
+<div class="card row"><span class="chip"><svg class="ic"><use href="#i-pdf"/></svg></span><div>ใบส่งของ · 3 หน้า<div class="mut">PDF · เมื่อวาน 17:05</div></div></div>
+<div class="abs row" style="left:0;right:0;bottom:0;background:#fff;padding:12px 12px 22px;gap:8px;font-size:12px"><span class="btn p"><svg class="ic"><use href="#i-scan"/></svg> สแกน │ <svg class="ic"><use href="#i-down"/></svg></span><span class="btn d"><svg class="ic"><use href="#i-cam"/></svg> ถ่ายรูป</span></div>
+<span class="k" style="left:3px;top:62px">1</span><span class="k" style="left:3px;top:132px">2</span><span class="k" style="left:66px;top:184px">3</span><span class="k" style="left:3px;bottom:48px">4</span><span class="k" style="left:96px;bottom:48px">5</span><span class="k" style="left:222px;bottom:48px">6</span><span class="k" style="right:38px;top:26px">7</span>
+</div><figcaption>หน้าแรก (ภาพจำลอง)</figcaption></figure>
+<ol class="legend">
+<li><b>การ์ดผลล่าสุด</b> แสดงผลสแกน รูป หรือ PDF รายการล่าสุด หรือรายการที่แตะเลือกจากประวัติ</li>
+<li><b>ปุ่มของผลนั้น</b> เปลี่ยนตามชนิดรายการ ดูตารางด้านล่าง</li>
+<li><b>ประวัติ</b> รายการใหม่สุดอยู่บน แตะเพื่อแสดงในการ์ดด้านบน</li>
+<li><b>สแกน</b> เปิดกล้องสแกนทันที</li>
+<li><b>ลูกศรข้างปุ่มสแกน</b> เลือกสแกนด้วยกล้อง จากภาพ หรือจาก PDF</li>
+<li><b>ถ่ายรูป</b> เปิดกล้องถ่ายรูป</li>
+<li><b>เมนู ⋮</b> Export เป็น PDF, ตั้งค่า, คู่มือการใช้งาน, เชื่อมต่อกับแอพอื่น, ล้างประวัติทั้งหมด และเกี่ยวกับ</li>
+</ol></div>
+<p>ถ้ายังไม่เคยสแกนหรือถ่ายรูป จะเห็นการ์ด “พร้อมสแกนแล้ว” แทน</p>
+<h3>ปุ่มบนการ์ดผลล่าสุด</h3>
+<div class="tw"><table><thead><tr><th>ชนิด</th><th>ปุ่ม</th><th>ผลที่ได้</th></tr></thead><tbody>
+<tr><th rowspan="3">ผลสแกน</th><td>คัดลอก</td><td>คัดลอกข้อความไว้วางในแอปอื่น</td></tr><tr><td>แชร์</td><td>ส่งข้อความไปแอปอื่น เช่น LINE หรืออีเมล</td></tr><tr><td>เปิดลิงก์</td><td>เปิดเว็บ มีเฉพาะเมื่อผลเป็นลิงก์ http หรือ https</td></tr>
+<tr><th rowspan="3">รูปถ่าย</th><td>แตะที่รูป</td><td>ดูเต็มจอและซูมได้</td></tr><tr><td>แชร์</td><td>ส่งไฟล์รูปไปแอปอื่น</td></tr><tr><td>บันทึกลงคลังภาพ</td><td>เก็บสำเนาไว้ที่ <code>Pictures/Caminco</code></td></tr>
+<tr><th rowspan="3">PDF</th><td>เปิด หรือแตะภาพหน้าแรกของไฟล์</td><td>เปิดด้วยแอปอ่าน PDF ในเครื่อง</td></tr><tr><td>แชร์</td><td>ส่งไฟล์ PDF ไปแอปอื่น</td></tr><tr><td>บันทึก</td><td>เก็บสำเนาไว้ที่ <code>Download/Caminco</code></td></tr>
+</tbody></table></div>
+<div class="warn"><b>ก่อนเปิดลิงก์:</b> QR Code จากแหล่งที่ไม่รู้จักอาจพาไปเว็บหลอกลวง อ่านที่อยู่เว็บบนการ์ดให้แน่ใจก่อนแตะ</div>
+</section>
+
+<section id="scan">
+<h2>สแกนด้วยกล้อง</h2>
+<ol><li>แตะ <span class="ui">สแกน</span> ที่หน้าแรก</li><li>ส่องกล้องให้เห็นโค้ดชัดและไม่ถูกบัง</li><li>เมื่ออ่านได้ เครื่องจะสั่นและกล้องปิดเอง ผลจะขึ้นที่หน้าแรกและเก็บในประวัติ</li></ol>
+<p>กล้องอ่านได้ครั้งละ 1 โค้ด ถ้าจะสแกนตัวต่อไปให้แตะ <span class="ui">สแกน</span> อีกครั้ง หน้าสแกนใช้แนวตั้งเสมอ</p>
+<div class="fig"><figure><div class="ph dk" role="img" aria-label="ภาพจำลองหน้าสแกน แสดงปุ่มโหมดเล็งเป้า เมนู แถบปรับแสง แถบซูม แฟลช และป้อนด้วยตนเอง">
+<div class="scene"></div><div class="label">CAMINCO LOGISTICS<div class="bars"></div><div class="c">8 851234 567898</div></div>
+<div class="bar row head"><svg class="ic big"><use href="#i-aimoff"/></svg><div class="c"><div style="font-size:12px">ส่องกล้องให้เห็น Barcode</div><div>หรือป้อนข้อมูลด้วยตนเอง</div></div><svg class="ic big"><use href="#i-more"/></svg></div>
+<div class="exp"><svg class="ic"><use href="#i-sun"/></svg><span>0</span></div>
+<div class="zoom" style="bottom:96px"><span>2.0x</span><div class="trk"></div></div>
+<div class="bar two c" style="bottom:20px;height:62px;padding-top:10px"><div><svg class="ic big"><use href="#i-flash"/></svg><div>แฟลช</div></div><div><svg class="ic big"><use href="#i-key"/></svg><div>ป้อนด้วยตนเอง</div></div></div>
+<span class="k" style="left:6px;top:14px">1</span><span class="k" style="right:6px;top:14px">2</span><span class="k" style="right:34px;top:150px">3</span><span class="k" style="left:12px;bottom:128px">4</span><span class="k" style="left:22px;bottom:44px">5</span><span class="k" style="left:138px;bottom:60px">6</span>
+</div><figcaption>หน้าสแกน (ภาพจำลอง)</figcaption></figure>
+<ol class="legend">
+<li><b>โหมดเล็งเป้า (AIM)</b> แตะเพื่อเปิดหรือปิด ดู<a href="#aim">หัวข้อถัดไป</a></li>
+<li><b>เมนู ⋮</b> ซ่อนหรือแสดงแถบซูมและแถบปรับแสง แอปจำค่าไว้และใช้กับหน้าถ่ายรูปด้วย</li>
+<li><b>แถบปรับแสง</b> เลื่อนขึ้นให้สว่างขึ้น เลื่อนลงให้มืดลง แตะรูปดวงอาทิตย์เพื่อกลับเป็น 0 มีเฉพาะกล้องที่รองรับ</li>
+<li><b>แถบซูม</b> เลื่อนแถบ หรือบีบนิ้วบนภาพก็ได้</li>
+<li><b>แฟลช</b> เปิดหรือปิดไฟส่องสว่างต่อเนื่อง</li>
+<li><b>ป้อนด้วยตนเอง</b> พิมพ์ข้อมูลแทนเมื่อโค้ดชำรุดหรืออ่านไม่ได้</li>
+</ol></div>
+<h3>ซูมและโฟกัส</h3>
+<ul><li>ครั้งแรกกล้องเปิดที่ 2 เท่า ครั้งต่อไปใช้ระยะซูมล่าสุดของหน้าสแกน</li><li>จออาจดำชั่วครู่ตอนเปิดกล้อง เพราะแอปรอให้ซูมถึงระดับที่จำไว้ก่อนแสดงภาพ</li><li>ถ้าภาพไม่ชัด แตะที่โค้ดบนจอเพื่อโฟกัส</li></ul>
+<h3>ป้อนด้วยตนเอง</h3>
+<p>แตะ <span class="ui">ป้อนด้วยตนเอง</span> พิมพ์ข้อมูล แล้วแตะ <span class="ui">ตกลง</span> รายการจะอยู่ในประวัติโดยระบุชนิดว่า “ป้อนเอง” ถ้าแตะ <span class="ui">ยกเลิก</span> กล้องจะกลับมาสแกนต่อ</p>
+<h3>เทคนิคให้อ่านติดง่าย</h3>
+<ul><li><b>โค้ดเล็ก:</b> ถอยกล้องออกเล็กน้อยแล้วเพิ่มซูม แทนการจ่อใกล้จนภาพเบลอ</li><li><b>พื้นผิวมันวาว:</b> เอียงเครื่องหนีแสงสะท้อน หรือปิดแฟลช</li><li><b>โค้ดบนหน้าจออื่น:</b> ลดค่าแสงลงถ้าภาพขาวจ้า</li><li><b>Barcode แบบแท่ง:</b> ให้เห็นครบทั้งแถบ รวมถึงที่ว่างหัวและท้าย</li></ul>
+</section>
+
+<section id="aim">
+<h2>โหมดเล็งเป้า (AIM)</h2>
+<p>ใช้เมื่อมีหลายโค้ดอยู่ใกล้กัน เช่น บนกล่องสินค้าหรือชั้นวาง เพื่ออ่านเฉพาะตัวที่ต้องการ</p>
+<div class="fig"><figure><div class="ph dk" style="height:350px" role="img" aria-label="ภาพจำลองหน้าสแกนเมื่อเปิดโหมดเล็งเป้า มีไอคอนสีเหลืองและจุดแดงกลางจอ">
+<div class="scene"></div><div class="label" style="top:128px">CAMINCO LOGISTICS<div class="bars"></div><div class="c">8 851234 567898</div></div>
+<div class="bar row head"><svg class="ic big" style="color:#FFD54F"><use href="#i-aim"/></svg><div class="c"><div style="font-size:12px">วางจุดแดงให้ตรง Barcode</div><div>หรือป้อนข้อมูลด้วยตนเอง</div></div><svg class="ic big"><use href="#i-more"/></svg></div>
+<div class="abs" style="left:118px;top:164px;width:14px;height:14px;border-radius:50%;background:#F33"></div>
+</div><figcaption>เมื่อเปิดโหมดเล็งเป้า (ภาพจำลอง)</figcaption></figure>
+<div class="tw"><table><thead><tr><th>สิ่งที่ต่างกัน</th><th>ปิด (ค่าเริ่มต้น)</th><th>เปิด</th></tr></thead><tbody>
+<tr><th>ไอคอนเป้า</th><td><svg class="ic" aria-hidden="true"><use href="#i-aimoff"/></svg> สีขาว มีขีดทับ</td><td><svg class="ic" aria-hidden="true"><use href="#i-aim"/></svg> สีเหลือง</td></tr>
+<tr><th>จุดแดงกลางจอ</th><td>ไม่มี</td><td>มี</td></tr>
+<tr><th>โค้ดที่อ่าน</th><td>ทุกตัวที่เห็นในจอ ถ้ามีหลายตัวจะได้ตัวแรกที่พบ</td><td>เฉพาะตัวที่ตรงจุดแดง</td></tr>
+<tr><th>เหมาะกับ</th><td>มีโค้ดเดียวและต้องการความเร็ว</td><td>มีหลายโค้ดติดกัน</td></tr>
+</tbody></table></div></div>
+<ul><li>แตะไอคอนเป้าที่ด้านซ้ายของแถบบนในหน้าสแกน หรือสลับที่ ⋮ → <span class="ui">ตั้งค่า</span> → โหมดเล็งเป้า ทั้งสองที่ใช้ค่าเดียวกัน</li><li>แอปจำค่าไว้ และใช้เมื่อแอปอื่นเรียกหน้าสแกนด้วย</li></ul>
+<div class="note"><b>เปิดโหมดนี้แล้วอ่านไม่ติด:</b> ตรวจว่าจุดแดงอยู่บนโค้ดจริง ถ้าโค้ดอยู่ในจอแต่ไม่ตรงจุด แอปจะไม่อ่าน</div>
+</section>
+
+<section id="scanfile">
+<h2>สแกนจากภาพและ PDF</h2>
+<h3>จากภาพ</h3>
+<ol><li>แตะลูกศรข้างปุ่ม <span class="ui">สแกน</span> → <span class="ui">สแกนจากภาพ</span></li><li>เลือกภาพ 1 ภาพ</li><li>ถ้าพบโค้ดเดียว ผลจะขึ้นทันที ถ้าพบหลายตัว ให้เลือก 1 รายการ</li></ol>
+<p>ถ้าไม่พบ แตะ <span class="ui">เลือกภาพอื่น</span> หรือครอบภาพให้เห็นโค้ดใหญ่ขึ้นแล้วลองใหม่ แอปเก็บเฉพาะผลสแกน ไม่เก็บภาพที่เลือก</p>
+<h3>จาก PDF</h3>
+<ol><li>แตะลูกศรข้างปุ่ม <span class="ui">สแกน</span> → <span class="ui">สแกนจาก PDF</span> แล้วเลือกไฟล์</li><li>ถ้าไฟล์มีรหัสผ่าน ให้ป้อนรหัส แอปใช้เปิดไฟล์ครั้งนั้นและไม่เก็บไว้</li><li>ถ้ามีหลายหน้า ให้พิมพ์หน้าที่จะอ่าน แล้วแตะ <span class="ui">อ่าน</span></li><li>รอแอปอ่านทีละหน้า ระหว่างนี้แตะ <span class="ui">ยกเลิก</span> ได้</li><li>ถ้าพบหลายโค้ด ให้เลือก 1 รายการ แต่ละรายการบอกเลขหน้าไว้</li></ol>
+<div class="tw"><table><thead><tr><th>พิมพ์</th><th>หน้าที่อ่าน</th></tr></thead><tbody><tr><td><code>3</code></td><td>หน้า 3</td></tr><tr><td><code>1-5</code></td><td>หน้า 1 ถึง 5</td></tr><tr><td><code>1,3,5-8</code></td><td>หน้า 1, 3 และ 5 ถึง 8</td></tr><tr><td>เว้นว่าง</td><td>ทุกหน้า</td></tr></tbody></table></div>
+<p>พิมพ์เลขไทยได้ ถ้าพิมพ์หน้าที่ไม่มีในไฟล์ แอปจะแจ้งและให้แก้ใหม่ ไฟล์ที่มีหลายหน้าใช้เวลานาน จึงควรระบุเฉพาะหน้าที่ต้องการ</p>
+<h3>แชร์ไฟล์จากแอปอื่นมาสแกน</h3>
+<ol><li>เปิดรูปหรือ PDF ในแอปอื่น แล้วแตะแชร์ หรือ “เปิดด้วย”</li><li>เลือก <span class="ui">สแกน Barcode</span> ที่มีไอคอน Caminco</li><li>แอปจะอ่านไฟล์เหมือนสองวิธีข้างต้น</li></ol>
+<p>แชร์ได้ครั้งละ 1 ไฟล์ ถ้า Caminco เปิดหน้าอื่นค้างอยู่ จะขึ้นว่า “จะอ่านไฟล์ที่แชร์มาเมื่อกลับไปหน้าแรก” ให้กลับไปหน้าแรก แล้วแอปจะอ่านต่อเอง</p>
+</section>
+
+<section id="formats">
+<h2>ชนิดโค้ดที่รองรับ</h2>
+<p>เมื่อสแกนจากหน้าแรก แอปอ่านได้ทุกชนิดโดยไม่ต้องตั้งค่า</p>
+<div class="tw"><table><thead><tr><th>กลุ่ม</th><th>ชนิด</th></tr></thead><tbody>
+<tr><th>โค้ด 2 มิติ</th><td>QR Code, Micro QR, Data Matrix, Aztec, PDF417, MicroPDF417</td></tr>
+<tr><th>สินค้าปลีก</th><td>EAN-13, EAN-8, UPC-A, UPC-E, RSS-14 (GS1 DataBar)</td></tr>
+<tr><th>คลังสินค้าและงานทั่วไป</th><td>Code 128, Code 39, Code 93, Codabar, ITF</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="photo">
+<h2>ถ่ายรูป</h2>
+<div class="fig"><figure><div class="ph dk" role="img" aria-label="ภาพจำลองหน้าถ่ายรูป แสดงแถบซูม ปุ่มรูปเดียวและหลายรูป แฟลช ชัตเตอร์ และปิด">
+<div class="scene"></div><div class="doc abs" style="left:46px;top:112px;width:150px;height:200px"><b>ใบส่งของ</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="bar c" style="top:32px;height:42px;padding-top:11px;font-size:13px">ถ่ายรูป</div><svg class="ic big abs" style="right:10px;top:43px"><use href="#i-more"/></svg>
+<div class="exp"><svg class="ic"><use href="#i-sun"/></svg><span>0</span></div>
+<div class="zoom" style="bottom:146px"><span>1.0x</span><div class="trk"></div></div>
+<div class="fl" style="bottom:109px"><span class="on">รูปเดียว</span><span style="background:rgba(0,0,0,.6)">หลายรูป</span></div>
+<div class="bar three c" style="bottom:20px;height:78px"><div><svg class="ic big"><use href="#i-flash"/></svg><div>แฟลชปิด</div></div><div><span style="display:inline-block;width:52px;height:52px;border-radius:50%;background:#fff;border:3px solid #17A2B8"></span></div><div><svg class="ic big"><use href="#i-close"/></svg><div>ปิด</div></div></div>
+<span class="k" style="right:6px;top:14px">1</span><span class="k" style="left:12px;bottom:176px">2</span><span class="k" style="left:42px;bottom:110px">3</span><span class="k" style="left:6px;bottom:70px">4</span><span class="k" style="left:84px;bottom:74px">5</span><span class="k" style="right:6px;bottom:70px">6</span>
+</div><figcaption>หน้าถ่ายรูป (ภาพจำลอง)</figcaption></figure>
+<ol class="legend">
+<li><b>เมนู ⋮</b> ซ่อนหรือแสดงแถบซูมและแถบปรับแสง</li>
+<li><b>แถบซูม</b> เลื่อนเพื่อซูม ส่วนแถบแนวตั้งด้านขวาใช้ปรับแสง</li>
+<li><b>รูปเดียว / หลายรูป</b> เลือกก่อนเริ่มถ่าย แอปจำค่าไว้ใช้ครั้งต่อไป</li>
+<li><b>แฟลช</b> เปิดหรือปิดไฟส่องสว่างต่อเนื่อง</li>
+<li><b>ชัตเตอร์</b> แตะเพื่อถ่าย</li>
+<li><b>ปิด</b> กลับหน้าแรก เมื่อถ่ายหลายรูปไปแล้ว ปุ่มนี้จะเปลี่ยนเป็น “เสร็จ (จำนวนรูป)”</li>
+</ol></div>
+<p>กล้องโฟกัสให้เองตลอด แตะที่ภาพเพื่อโฟกัสจุดที่ต้องการได้</p>
+<h3>ถ่ายรูปเดียว</h3>
+<ol><li>เลือก <span class="ui">รูปเดียว</span> แล้วแตะชัตเตอร์</li><li>ตรวจรูป บีบนิ้วหรือแตะสองครั้งเพื่อซูมดูความคมชัด</li><li>แตะ <span class="ui">ใช้รูปนี้</span> เพื่อเก็บ หรือ <span class="ui">ถ่ายใหม่</span> เพื่อทิ้งแล้วถ่ายอีกครั้ง</li></ol>
+<p>ปุ่มย้อนกลับของเครื่องในหน้าตรวจรูปทำงานเหมือน <span class="ui">ถ่ายใหม่</span> คือทิ้งรูปนั้น</p>
+<h3>ถ่ายหลายรูป</h3>
+<ol><li>เลือก <span class="ui">หลายรูป</span> แล้วแตะชัตเตอร์ต่อเนื่องได้เลย จอจะวาบสีขาวทุกครั้งที่ถ่าย</li><li>แตะ <span class="ui">เสร็จ (n)</span> เพื่อไปหน้ารวมรูป</li><li>ตรวจและจัดการรูปในชุด</li><li>แตะ <span class="ui">ใช้ n รูป</span> เพื่อเก็บทั้งหมด หรือใช้เมนู ⋮ เพื่อ<a href="#pdf">รวมเป็น PDF</a></li></ol>
+<div class="fig"><figure><div class="ph dk" style="height:450px" role="img" aria-label="ภาพจำลองหน้ารวมรูป แสดงรูป 3 รูป แถบฟิลเตอร์ และปุ่มใช้ 3 รูป">
+<div class="bar three" style="top:32px;height:42px;padding:0 10px"><span style="white-space:nowrap"><svg class="ic"><use href="#i-back"/></svg> ถ่ายเพิ่ม</span><b class="c" style="font-size:13px">3 รูป</b><span style="text-align:right"><svg class="ic big"><use href="#i-more"/></svg></span></div>
+<div class="three abs" style="top:86px;left:10px;right:10px;gap:7px">
+<div class="doc tile"><i></i><i></i><i></i><i></i><i></i><span class="del"><svg class="ic"><use href="#i-del"/></svg></span><span class="no">1</span></div>
+<div class="doc tile"><i></i><i></i><i></i><i></i><i></i><span class="del"><svg class="ic"><use href="#i-del"/></svg></span><span class="no">2</span></div>
+<div class="doc tile"><i></i><i></i><i></i><i></i><i></i><span class="del"><svg class="ic"><use href="#i-del"/></svg></span><span class="no">3</span></div></div>
+<div class="fl" style="bottom:86px"><span>ต้นฉบับ</span><span class="on">เอกสาร</span><span>ขาวดำเทา</span><span>ขาว-ดำ</span></div>
+<div class="abs row" style="left:14px;right:14px;bottom:28px;font-size:13px"><span class="btn p" style="padding:10px"><svg class="ic"><use href="#i-check"/></svg> ใช้ 3 รูป</span></div>
+<span class="k" style="left:4px;top:12px">1</span><span class="k" style="right:6px;top:12px">2</span><span class="k" style="left:28px;top:134px">3</span><span class="k" style="left:140px;top:104px">4</span><span class="k" style="left:4px;bottom:108px">5</span><span class="k" style="left:4px;bottom:56px">6</span>
+</div><figcaption>หน้ารวมรูป (ภาพจำลอง)</figcaption></figure>
+<ol class="legend">
+<li><b>ถ่ายเพิ่ม</b> กลับไปถ่ายต่อในชุดเดิม</li>
+<li><b>เมนู ⋮</b> Export เป็น PDF</li>
+<li><b>แตะที่รูป</b> ดูหรือแก้ไขเฉพาะรูปนั้น แล้วแตะ “เสร็จ” เพื่อเก็บการแก้ไข หรือ “ลบรูปนี้”</li>
+<li><b>ถังขยะ</b> ลบรูปนั้นออกจากชุดทันที</li>
+<li><b>ฟิลเตอร์</b> ใช้กับทั้งชุด ยกเว้นรูปที่เลือกฟิลเตอร์แยกไว้เอง มีเมื่อเปิด “แก้ไขรูปหลังถ่าย”</li>
+<li><b>ใช้ n รูป</b> เก็บทุกรูปลงประวัติ</li>
+</ol></div>
+<ul><li>ถ่ายได้สูงสุด 20 รูปต่อชุด เมื่อครบแล้วหน้ารวมรูปจะเปิดเอง</li><li>เมื่อเริ่มถ่ายชุดแล้ว ปุ่มสลับรูปเดียว / หลายรูปจะซ่อนไว้</li><li>กดย้อนกลับจากกล้องเมื่อมีรูปในชุด แอปจะถามก่อน เลือก <span class="ui">ทิ้ง</span> เพื่อลบทั้งชุด หรือ <span class="ui">ถ่ายต่อ</span></li><li>กดย้อนกลับขณะแก้ไขรูปในชุด การแก้ไขครั้งนั้นจะไม่ถูกเก็บ</li></ul>
+</section>
+
+<section id="edit">
+<h2>แก้ไขรูปและฟิลเตอร์เอกสาร</h2>
+<div class="note"><b>ต้องเปิดก่อนใช้:</b> ⋮ → <span class="ui">ตั้งค่า</span> → เปิด <span class="ui">แก้ไขรูปหลังถ่าย</span> (ค่าเริ่มต้นปิดไว้) เครื่องมือจะขึ้นในหน้าตรวจรูปหลังถ่าย รูปที่เก็บลงประวัติแล้วแก้ไขย้อนหลังไม่ได้</div>
+<div class="fig"><figure><div class="ph dk" role="img" aria-label="ภาพจำลองหน้าแก้ไขรูป แสดงปุ่มหมุน กรอบครอบตัด ฟิลเตอร์ และปุ่มใช้รูปนี้">
+<div class="three c abs" style="top:36px;left:0;right:0"><div><svg class="ic big"><use href="#i-left"/></svg><div>หมุนซ้าย</div></div><div><svg class="ic big"><use href="#i-right"/></svg><div>หมุนขวา</div></div><div><svg class="ic big"><use href="#i-left"/></svg><div>เริ่มใหม่</div></div></div>
+<div class="scene" style="inset:88px 14px 128px"></div><div class="doc abs" style="left:52px;top:128px;width:146px;height:204px"><b>ใบส่งของ</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="abs" style="left:46px;top:122px;width:158px;height:216px;border:3px solid #17A2B8"></div>
+<div class="fl" style="bottom:88px"><span>ต้นฉบับ</span><span class="on">เอกสาร</span><span>ขาวดำเทา</span><span>ขาว-ดำ</span></div>
+<div class="abs row" style="left:14px;right:14px;bottom:26px"><div class="c" style="width:64px"><svg class="ic big"><use href="#i-left"/></svg><div>ถ่ายใหม่</div></div><span class="btn p" style="padding:10px;font-size:13px"><svg class="ic"><use href="#i-check"/></svg> ใช้รูปนี้</span></div>
+<span class="k" style="left:4px;top:24px">1</span><span class="k" style="right:4px;top:24px">2</span><span class="k" style="left:34px;top:110px">3</span><span class="k" style="left:4px;bottom:110px">4</span><span class="k" style="left:84px;bottom:58px">5</span>
+</div><figcaption>หน้าแก้ไขรูป (ภาพจำลอง)</figcaption></figure>
+<ol class="legend"><li><b>หมุนซ้าย / หมุนขวา</b> ครั้งละ 90 องศา</li><li><b>เริ่มใหม่</b> ยกเลิกการแก้ไขและคืนระยะซูม</li><li><b>กรอบครอบตัด</b> ลากมุมเพื่อปรับขนาด ลากภายในกรอบเพื่อย้าย</li><li><b>ฟิลเตอร์</b> แตะเพื่อดูผล แอปจำฟิลเตอร์ล่าสุดไว้ใช้กับรูปถัดไป</li><li><b>ใช้รูปนี้</b> บันทึกรูปพร้อมการแก้ไข</li></ol></div>
+<h3>เลือกฟิลเตอร์</h3>
+<div class="tw"><table><thead><tr><th>ฟิลเตอร์</th><th>ผล</th><th>เหมาะกับ</th></tr></thead><tbody>
+<tr><th>ต้นฉบับ</th><td>ไม่เปลี่ยนภาพ</td><td>รูปทั่วไป สินค้า สถานที่</td></tr>
+<tr><th>เอกสาร</th><td>ลดเงา กระดาษขาวขึ้น ตัวหนังสือเข้มขึ้น สีหมึกและตราประทับยังอยู่</td><td>เอกสารที่มีลายเซ็นหรือตราประทับสี</td></tr>
+<tr><th>ขาวดำเทา</th><td>เหมือนเอกสาร แต่เป็นโทนเทา</td><td>เอกสารที่ไม่ต้องใช้สี</td></tr>
+<tr><th>ขาว-ดำ</th><td>คล้ายเครื่องสแกนหรือถ่ายเอกสาร</td><td>เอกสารที่มีแต่ตัวหนังสือ</td></tr>
+</tbody></table></div>
+<p>ฟิลเตอร์สามแบบหลังทำมาสำหรับเอกสาร ถ้าใช้กับรูปทั่วไป บริเวณมืดอาจมีจุดรบกวน</p>
+<h3>ซูมเพื่อครอบตัดให้แม่น</h3>
+<ul><li>บีบนิ้วเพื่อซูม สูงสุด 5 เท่า</li><li>แตะสองครั้งเพื่อซูม 2.5 เท่าที่จุดนั้น แตะสองครั้งอีกทีเพื่อกลับ</li><li>เมื่อซูมแล้ว ลากนิ้วเดียวเพื่อเลื่อนภาพ กรอบครอบตัดจะตามภาพไปด้วย</li></ul>
+</section>
+
+<section id="pdf">
+<h2>สร้าง PDF</h2>
+<p>ทำได้สองทาง ทั้งสองใช้หน้าตั้งค่า PDF เดียวกัน และได้รูปละ 1 หน้า</p>
+<h3>จากรูปที่เพิ่งถ่าย</h3>
+<ol><li>ถ่ายแบบ <span class="ui">หลายรูป</span> แล้วแตะ <span class="ui">เสร็จ (n)</span></li><li>แตะ ⋮ มุมขวาบน → <span class="ui">Export เป็น PDF</span></li><li>ตั้งค่า แล้วแตะ <span class="ui">สร้าง PDF</span></li></ol>
+<div class="warn"><b>รูปแยกจะไม่ถูกเก็บ:</b> วิธีนี้ประวัติจะมีเฉพาะไฟล์ PDF และรูปจะไม่ลงคลังภาพแม้เปิดบันทึกอัตโนมัติไว้ ถ้าต้องการทั้งรูปและ PDF ให้แตะ <span class="ui">ใช้ n รูป</span> ก่อน แล้วสร้าง PDF จากรูปในประวัติ</div>
+<h3>จากรูปในประวัติ</h3>
+<ol><li>ที่หน้าแรก แตะ ⋮ → <span class="ui">Export เป็น PDF</span></li><li>แตะรูปตามลำดับหน้าที่ต้องการ ตัวเลขบนรูปคือเลขหน้า แตะซ้ำเพื่อเอาออก หรือแตะ <span class="ui">ทั้งหมด</span> เพื่อเลือกทุกรูปโดยรูปเก่าสุดเป็นหน้าแรก</li><li>แตะ <span class="ui">Export เป็น PDF (n หน้า)</span></li><li>ตั้งค่า แล้วแตะ <span class="ui">สร้าง PDF</span></li></ol>
+<p>รูปเดิมยังอยู่ในประวัติ</p>
+<h3>หน้าตั้งค่า PDF</h3>
+<div class="fig"><figure><div class="ph" role="img" aria-label="ภาพจำลองหน้าตั้งค่า PDF แสดงลำดับหน้า ชื่อไฟล์ ขนาดกระดาษ และขนาดไฟล์">
+<div class="row" style="padding:34px 14px 8px;background:#fff"><span style="color:#0E6F7E">ยกเลิก</span><b style="flex:1;text-align:center;font-size:13px;padding-right:32px">Export เป็น PDF</b></div>
+<div class="row hd" style="justify-content:space-between"><span>หน้า (3)</span><span class="mut">กดค้างแล้วลากเพื่อเรียงหน้า</span></div>
+<div class="three" style="padding:8px 14px;gap:8px"><div class="doc" style="height:84px"><b>1</b><i></i><i></i><i></i><i></i></div><div class="doc" style="height:84px"><b>2</b><i></i><i></i><i></i><i></i></div><div class="doc" style="height:84px"><b>3</b><i></i><i></i><i></i><i></i></div></div>
+<div class="hd">ชื่อไฟล์</div><div class="card" style="margin:5px 12px">ใบส่งของ</div>
+<div class="hd">ขนาดกระดาษ</div><div class="btns" style="margin:5px 12px"><span class="btn p">A4</span><span class="btn">Letter</span><span class="btn">พอดีรูป</span></div>
+<div class="hd">ขนาดไฟล์</div><div class="card" style="margin:5px 12px">○ ต้นฉบับ<br><b style="color:#0E6F7E">● มาตรฐาน (แนะนำ)</b><br>○ เล็ก</div>
+<div class="abs btn p" style="left:14px;right:14px;bottom:22px;padding:10px;font-size:13px">สร้าง PDF</div>
+<span class="k" style="left:2px;top:92px">1</span><span class="k" style="right:16px;top:190px">2</span><span class="k" style="right:16px;top:250px">3</span><span class="k" style="right:16px;top:312px">4</span>
+</div><figcaption>หน้าตั้งค่า PDF (ภาพจำลอง)</figcaption></figure>
+<ol class="legend"><li><b>ลำดับหน้า</b> กดรูปค้างไว้แล้วลากเพื่อเปลี่ยนลำดับ</li><li><b>ชื่อไฟล์</b> ถ้าไม่เปลี่ยน จะใช้ชื่อ <code>Caminco_วันที่_เวลา</code> อักขระที่ใช้ในชื่อไฟล์ไม่ได้จะเปลี่ยนเป็น <code>_</code></li><li><b>ขนาดกระดาษ</b> A4 และ Letter จัดแนวตั้งหรือแนวนอนตามรูปและมีขอบ ส่วน “พอดีรูป” ทำหน้าเท่ารูปและไม่มีขอบ</li><li><b>ขนาดไฟล์</b> เลือกตามการใช้งานในตารางด้านล่าง</li></ol></div>
+<div class="tw"><table><thead><tr><th>ขนาดไฟล์</th><th>ด้านยาวของรูป</th><th>ตัวอย่าง 3 รูป*</th><th>เหมาะกับ</th></tr></thead><tbody>
+<tr><th>ต้นฉบับ</th><td>ไม่ย่อ</td><td>ประมาณ 4.1 MB</td><td>เก็บถาวร หรือพิมพ์คุณภาพสูง</td></tr>
+<tr><th>มาตรฐาน (แนะนำ)</th><td>2,000 px</td><td>ประมาณ 0.6 MB</td><td>เอกสารทั่วไป อ่านได้ชัด</td></tr>
+<tr><th>เล็ก</th><td>1,400 px</td><td>ประมาณ 0.2 MB</td><td>ส่งทางแชตหรืออีเมล</td></tr>
+</tbody></table></div>
+<p>* วัดจากรูปขนาด 3000×4000 จำนวน 3 รูป ขนาดจริงขึ้นกับรูป แอปจำขนาดกระดาษและขนาดไฟล์ไว้ใช้ครั้งต่อไป</p>
+<p>เมื่อสร้างเสร็จ PDF จะอยู่บนการ์ดหน้าแรกพร้อมปุ่มเปิด แชร์ และบันทึก แอปไม่บันทึกลงโฟลเดอร์ Download ให้เอง ต้องแตะ <span class="ui">บันทึก</span></p>
+</section>
+
+<section id="stamp">
+<h2>ข้อความและวันที่บนรูป</h2>
+<p>แอปเพิ่มแถบสีขาวด้านบนหรือด้านล่างของรูปแล้วใส่ข้อความในแถบ จึงไม่บังเนื้อหาในรูป</p>
+<ol><li>ไปที่ ⋮ → <span class="ui">ตั้งค่า</span> → หัวข้อ “ข้อความบนรูป”</li><li>กรอกช่องที่ต้องการ แล้วกลับไปถ่ายรูปได้เลย</li></ol>
+<div class="tw"><table><thead><tr><th>ช่อง</th><th>ตำแหน่ง</th><th>ตัวอย่าง</th></tr></thead><tbody>
+<tr><th>Header (แถบบน)</th><td>เหนือรูป จัดกลาง</td><td>ชื่อบริษัท หรือเลขที่เอกสาร</td></tr>
+<tr><th>Footer (แถบล่าง)</th><td>ใต้รูป ชิดซ้ายเมื่อมีวันที่ด้วย จัดกลางเมื่อมีแต่ข้อความ</td><td>ชื่อผู้ถ่าย หรือสถานที่</td></tr>
+<tr><th>ใส่วันที่และเวลา</th><td>ใต้รูป ชิดขวาเมื่อมี Footer จัดกลางเมื่อมีแต่วันที่</td><td>24/12/2026 15:30</td></tr>
+</tbody></table></div>
+<ul><li>ข้อความแสดงบรรทัดเดียว ถ้ายาวเกินจะย่อตัวอักษรก่อน แล้วตัดท้ายด้วย “…”</li><li>วันเวลาคือตอนที่ถ่าย รูปแบบปีขึ้นกับการตั้งค่าภาษาของเครื่อง</li><li>ข้อความติดไปกับไฟล์รูปและ PDF ลบออกภายหลังไม่ได้</li><li>มีผลกับรูปที่ถ่ายหลังตั้งค่า ไม่เปลี่ยนรูปเก่าในประวัติ</li><li>วิธีปิด: ลบข้อความทั้งสองช่องและปิดสวิตช์วันที่</li></ul>
+</section>
+
+<section id="viewer">
+<h2>ดูรูปเต็มจอ</h2>
+<ol><li>แตะรูปบนการ์ดที่หน้าแรก ถ้าเป็นรูปเก่า ให้แตะรายการนั้นในประวัติก่อน</li><li>บีบนิ้วหรือแตะสองครั้งเพื่อซูม ลากนิ้วเดียวเพื่อเลื่อนภาพ</li><li>แตะ <span class="ui">แชร์</span> เพื่อส่งรูป หรือ <span class="ui">ปิด</span> เพื่อกลับ</li></ol>
+<p>ถ้าซูมอยู่ ปุ่มย้อนกลับครั้งแรกจะคืนขนาดเดิม กดอีกครั้งจึงปิด</p>
+</section>
+
+<section id="history">
+<h2>ประวัติและที่เก็บไฟล์</h2>
+<ul><li>เก็บผลสแกน รูปถ่าย และ PDF รวมกันไม่เกิน <b>100 รายการล่าสุด</b> เมื่อเกิน รายการเก่าสุดจะถูกลบพร้อมไฟล์</li><li>แตะรายการเพื่อแสดงบนการ์ดด้านบน แล้วใช้ปุ่มบนการ์ดได้</li><li>ใต้รายการมีชนิด เวลา และชื่อแอปที่เรียก (ถ้าแอปอื่นเป็นผู้เรียก)</li></ul>
+<h3>ลบรายการ</h3>
+<ul><li><b>ทีละรายการ:</b> ปัดรายการไปทางซ้าย รายการจะถูกลบทันทีโดยไม่ถามซ้ำ</li><li><b>ทั้งหมด:</b> ⋮ → <span class="ui">ล้างประวัติทั้งหมด</span> → <span class="ui">ลบ</span></li></ul>
+<div class="warn"><b>ลบแล้วกู้คืนไม่ได้:</b> การลบรายการจะลบไฟล์รูปหรือ PDF ในแอปด้วย และการถอนแอปจะลบทั้งหมด บันทึกไฟล์สำคัญออกมาก่อนเสมอ</div>
+<h3>ไฟล์อยู่ที่ไหน</h3>
+<div class="tw"><table><thead><tr><th>ไฟล์</th><th>ที่อยู่</th><th>หลังลบประวัติหรือถอนแอป</th></tr></thead><tbody>
+<tr><th>รูปและ PDF ในประวัติ</th><td>ภายในแอป</td><td>หายไป</td></tr>
+<tr><th>รูปที่บันทึกลงคลังภาพ</th><td><code>Pictures/Caminco</code></td><td>ยังอยู่</td></tr>
+<tr><th>PDF ที่แตะบันทึก</th><td><code>Download/Caminco</code></td><td>ยังอยู่</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="settings">
+<h2>ตั้งค่า</h2>
+<p>เปิดจากหน้าแรก ⋮ → <span class="ui">ตั้งค่า</span> ทุกค่าบันทึกทันที ไม่มีปุ่มบันทึก</p>
+<div class="fig"><figure><div class="ph" style="height:480px" role="img" aria-label="ภาพจำลองหน้าตั้งค่า แสดงกลุ่มสแกน รูปถ่าย และข้อความบนรูป">
+<div class="top" style="justify-content:flex-start;gap:12px"><svg class="ic"><use href="#i-back"/></svg><span>ตั้งค่า</span></div>
+<div class="hd">สแกน</div><div class="card set"><div class="row"><span class="chip"><svg class="ic"><use href="#i-aim"/></svg></span><b>โหมดเล็งเป้า</b><span class="sw"></span></div></div>
+<div class="hd">รูปถ่าย</div><div class="card set"><div class="row"><span class="chip"><svg class="ic"><use href="#i-edit"/></svg></span><b>แก้ไขรูปหลังถ่าย</b><span class="sw"></span></div><div class="row"><span class="chip"><svg class="ic"><use href="#i-img"/></svg></span><b>บันทึกลงคลังภาพ<br>อัตโนมัติ</b><span class="sw"></span></div><div class="row"><span class="chip"><svg class="ic"><use href="#i-cam"/></svg></span><b>ความละเอียดภาพถ่าย</b><span class="mut" style="margin-left:auto">อัตโนมัติ</span></div></div>
+<div class="hd">ข้อความบนรูป</div><div class="card set"><div class="row"><span class="chip"><svg class="ic"><use href="#i-top"/></svg></span><b>Header (แถบบน)</b></div><div class="row"><span class="chip"><svg class="ic"><use href="#i-bot"/></svg></span><b>Footer (แถบล่าง)</b></div></div>
+</div><figcaption>หน้าตั้งค่าส่วนบน ตามค่าเริ่มต้น (ภาพจำลอง)</figcaption></figure>
+<div class="tw"><table><thead><tr><th>รายการ</th><th>ค่าเริ่มต้น</th><th>ผล</th></tr></thead><tbody>
+<tr><th>โหมดเล็งเป้า</th><td>ปิด</td><td>เปิดแล้วอ่านเฉพาะโค้ดที่ตรงจุดแดง</td></tr>
+<tr><th>แก้ไขรูปหลังถ่าย</th><td>ปิด</td><td>เพิ่มเครื่องมือหมุน ครอบตัด และฟิลเตอร์หลังถ่าย</td></tr>
+<tr><th>บันทึกลงคลังภาพอัตโนมัติ</th><td>ปิด</td><td>เก็บสำเนาใน <code>Pictures/Caminco</code> ทันทีที่แตะใช้รูป</td></tr>
+<tr><th>ความละเอียดภาพถ่าย</th><td>อัตโนมัติ</td><td>เลือกขนาดได้ตามที่กล้องรองรับ</td></tr>
+<tr><th>Header / Footer</th><td>ว่าง</td><td>ข้อความในแถบบนและล่างของรูป</td></tr>
+<tr><th>ใส่วันที่และเวลา</th><td>ปิด</td><td>วันเวลาที่ถ่ายในแถบล่าง</td></tr>
+</tbody></table></div></div>
+<h3>เลือกความละเอียดอย่างไร</h3>
+<ul><li><b>อัตโนมัติ (แนะนำ):</b> เก็บรูปด้านยาวไม่เกิน 4,000 px เพียงพอสำหรับเอกสารและงานทั่วไป</li><li><b>เลือกขนาดเอง:</b> เก็บรูปเต็มขนาดที่เลือก ไฟล์จะใหญ่ขึ้น ถ้าขึ้นว่าหน่วยความจำไม่พอ ให้กลับไปใช้อัตโนมัติ</li></ul>
+</section>
+
+<section id="workflows">
+<h2>ตัวอย่างการใช้งานจริง</h2>
+<h3>ส่งเอกสารหลายหน้าเป็น PDF</h3>
+<ol><li>เปิด <span class="ui">แก้ไขรูปหลังถ่าย</span> ในตั้งค่า (ทำครั้งเดียว)</li><li>แตะ <span class="ui">ถ่ายรูป</span> → <span class="ui">หลายรูป</span> แล้วถ่ายทีละแผ่นตามลำดับ</li><li>แตะ <span class="ui">เสร็จ (n)</span> แล้วเลือกฟิลเตอร์ <span class="ui">เอกสาร</span></li><li>แตะรูปที่ต้องครอบตัด ปรับกรอบ แล้วแตะ <span class="ui">เสร็จ</span></li><li>แตะ ⋮ → <span class="ui">Export เป็น PDF</span> ตั้งชื่อ เลือก A4 และขนาดมาตรฐาน</li><li>แตะ <span class="ui">สร้าง PDF</span> แล้วแตะ <span class="ui">แชร์</span> ที่หน้าแรก</li></ol>
+<h3>ถ่ายรูปหน้างานพร้อมชื่อสถานที่และเวลา</h3>
+<ol><li>ในตั้งค่า ใส่ Footer เป็นชื่อสถานที่ แล้วเปิด “ใส่วันที่และเวลา” และ “บันทึกลงคลังภาพอัตโนมัติ”</li><li>ถ่ายรูปตามปกติ รูปทุกใบจะมีข้อความและมีสำเนาในคลังภาพ</li><li>เปลี่ยน Footer เมื่อย้ายสถานที่</li></ol>
+<h3>สแกนโค้ดตัวเดียวจากฉลากที่มีหลายโค้ด</h3>
+<ol><li>เปิดหน้าสแกน แตะไอคอนเป้าด้านซ้ายบนให้เป็นสีเหลือง</li><li>เพิ่มซูมจนโค้ดที่ต้องการแยกจากตัวอื่น</li><li>เลื่อนจุดแดงไปตรงโค้ดนั้น</li></ol>
+<h3>อ่าน QR Code จากรูปที่ได้รับทางแชต</h3>
+<ol><li>เปิดรูปในแอปแชต แล้วแตะแชร์</li><li>เลือก <span class="ui">สแกน Barcode</span></li><li>ตรวจผล แล้วคัดลอกหรือเปิดลิงก์</li></ol>
+</section>
+
+<section id="trouble">
+<h2>แก้ปัญหา</h2>
+<div class="tw"><table><thead><tr><th>อาการหรือข้อความ</th><th>วิธีแก้</th></tr></thead><tbody>
+<tr><th>ไม่ได้รับสิทธิ์กล้อง</th><td>ตั้งค่าของเครื่อง → แอป → Caminco → สิทธิ์ → กล้อง → อนุญาต</td></tr>
+<tr><th>กล้องไม่ตอบสนอง</th><td>แตะ “ลองใหม่” ถ้ายังไม่ได้ ให้ปิดแอปอื่นที่ใช้กล้อง แล้วปิดเปิดเครื่องใหม่ ถ้ากำลังสแกน ใช้ป้อนด้วยตนเองแทนได้</td></tr>
+<tr><th>สแกนไม่ติด</th><td>ถ้าไอคอนเป้าเป็นสีเหลือง ให้เล็งจุดแดงตรงโค้ดหรือปิดโหมดนี้ จากนั้นแตะเพื่อโฟกัส ปรับซูม เปิดแฟลช หรือเอียงหนีแสงสะท้อน</td></tr>
+<tr><th>ได้โค้ดผิดตัว</th><td>เปิดโหมดเล็งเป้า แล้วเล็งจุดแดงที่โค้ดที่ต้องการ</td></tr>
+<tr><th>แถบซูมหรือแถบแสงหายไป</th><td>แตะ ⋮ ในหน้ากล้อง แล้วเลือกแสดงแถบ ถ้าแถบแสงยังไม่ขึ้น แปลว่ากล้องอาจไม่รองรับ</td></tr>
+<tr><th>ไม่พบ Barcode (จากภาพหรือ PDF)</th><td>ใช้ภาพที่ชัดขึ้นหรือครอบให้โค้ดใหญ่ขึ้น ถ้าเป็น PDF ให้ตรวจว่าเลือกหน้าถูกต้อง</td></tr>
+<tr><th>PDF ตั้งรหัสผ่านไว้ และ Android ในเครื่องไม่รองรับ</th><td>ปลดรหัสผ่านของไฟล์ก่อน หรืออัปเดตระบบของ Google Play (Android 12 ขึ้นไป)</td></tr>
+<tr><th>ไฟล์เสียหรือไม่ใช่ PDF</th><td>ลองเปิดไฟล์ด้วยแอปอ่าน PDF ถ้าเปิดไม่ได้ ให้ขอไฟล์ใหม่</td></tr>
+<tr><th>ไม่พบแอพสำหรับเปิด PDF</th><td>ติดตั้งแอปอ่าน PDF หรือใช้แชร์หรือบันทึกแทน</td></tr>
+<tr><th>หน่วยความจำไม่พอ หรือรูปใหญ่เกินกว่าจะแก้ไข</th><td>ปิดแอปอื่น แล้วตั้งความละเอียดภาพถ่ายเป็นอัตโนมัติ</td></tr>
+<tr><th>ไม่เห็นปุ่มหมุน ครอบตัด หรือฟิลเตอร์</th><td>เปิด “แก้ไขรูปหลังถ่าย” ในตั้งค่า แล้วถ่ายใหม่</td></tr>
+<tr><th>หารูปในคลังภาพไม่เจอ</th><td>แตะ “บันทึกลงคลังภาพ” ที่รูปนั้น หรือเปิดบันทึกอัตโนมัติสำหรับรูปต่อไป</td></tr>
+<tr><th>บันทึกลงคลังภาพไม่สำเร็จ</th><td>ตรวจพื้นที่ว่างในเครื่อง แล้วแตะ “บันทึกลงคลังภาพ” อีกครั้ง รูปยังอยู่ในประวัติ</td></tr>
+<tr><th>สร้าง PDF ไม่สำเร็จ</th><td>รูปที่เพิ่งถ่ายจะถูกเก็บไว้ในประวัติแทน ตรวจพื้นที่ว่าง แล้วสร้างใหม่จากรูปในประวัติ</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="faq">
+<h2>คำถามที่พบบ่อย</h2>
+<h3>สแกนต่อเนื่องหลายโค้ดได้ไหม</h3>
+<p>ไม่ได้ กล้องปิดหลังอ่านได้ 1 โค้ด แตะสแกนอีกครั้งเพื่ออ่านตัวถัดไป ทุกผลอยู่ในประวัติ</p>
+<h3>ให้แฟลชเปิดเองทุกครั้งได้ไหม</h3>
+<p>ไม่ได้ ต้องแตะเปิดทุกครั้งที่เข้าหน้ากล้อง</p>
+<h3>แอปจำค่าอะไรไว้บ้าง</h3>
+<p>ซูมของหน้าสแกน โหมดเล็งเป้า รูปเดียวหรือหลายรูป ฟิลเตอร์ล่าสุด ขนาดกระดาษและขนาดไฟล์ PDF การแสดงแถบซูมและแถบแสง และทุกค่าในหน้าตั้งค่า</p>
+<h3>สร้าง PDF จากรูปในคลังภาพได้ไหม</h3>
+<p>ไม่ได้ ใช้ได้เฉพาะรูปที่ถ่ายด้วย Caminco และยังอยู่ในประวัติ</p>
+<h3>แก้ชื่อหรือลำดับหน้าของ PDF ที่สร้างแล้วได้ไหม</h3>
+<p>ไม่ได้ ต้องสร้างใหม่ ถ้าคิดว่าอาจต้องแก้ ให้เก็บรูปไว้ในประวัติก่อน</p>
+<h3>ดูเวอร์ชันของแอปที่ไหน</h3>
+<p>⋮ → <span class="ui">เกี่ยวกับ</span> มีเวอร์ชัน ผู้พัฒนา และรายชื่อซอฟต์แวร์ที่ใช้</p>
+</section>
+
+<section id="intent">
+<h2>สำหรับนักพัฒนา: เรียกจากแอปอื่น</h2>
+<p>แอป Android อื่นเปิดหน้าสแกนหรือหน้าถ่ายรูปของ Caminco แล้วรับผลกลับได้ด้วย <code>startActivityForResult</code> ผู้ใช้ทั่วไปข้ามหัวข้อนี้ได้ ชื่อ action แบบย่ออยู่ในแอปที่ ⋮ → <span class="ui">เชื่อมต่อกับแอพอื่น</span></p>
+<p>แอปที่กำหนดเป้าหมาย Android 11 ขึ้นไปต้องเพิ่มส่วนนี้ใน <code>AndroidManifest.xml</code> ของตัวเอง</p>
+<pre><code>&lt;queries&gt;
+    &lt;intent&gt;&lt;action android:name="th.co.inisis.caminco.SCAN" /&gt;&lt;/intent&gt;
+    &lt;intent&gt;&lt;action android:name="th.co.inisis.caminco.CAPTURE" /&gt;&lt;/intent&gt;
+&lt;/queries&gt;</code></pre>
+<h3>สแกน</h3>
+<p>Action: <code>th.co.inisis.caminco.SCAN</code> หรือ <code>com.google.zxing.client.android.SCAN</code> (แอปที่เคยเรียก ZXing Barcode Scanner ใช้ได้โดยไม่ต้องแก้)</p>
+<div class="tw"><table><thead><tr><th>Extra ที่ส่ง (ไม่บังคับ)</th><th>ชนิด</th><th>ความหมาย (ค่าเริ่มต้น)</th></tr></thead><tbody>
+<tr><td><code>PROMPT_MESSAGE</code></td><td>string</td><td>ข้อความบนหน้าสแกน</td></tr>
+<tr><td><code>SCAN_FORMATS</code></td><td>string / string[]</td><td>ชนิดที่จะอ่าน เช่น <code>QR_CODE,CODE_128</code> ไม่ส่ง = ทุกชนิด</td></tr>
+<tr><td><code>SCAN_MODE</code></td><td>string</td><td><code>QR_CODE_MODE</code>, <code>PRODUCT_MODE</code>, <code>ONE_D_MODE</code>, <code>DATA_MATRIX_MODE</code>, <code>AZTEC_MODE</code>, <code>PDF417_MODE</code></td></tr>
+<tr><td><code>ALLOW_MANUAL_INPUT</code></td><td>bool</td><td>แสดงปุ่มป้อนด้วยตนเอง (<code>true</code>)</td></tr>
+<tr><td><code>TORCH_ON</code></td><td>bool</td><td>เปิดแฟลชตั้งแต่เริ่ม (<code>false</code>)</td></tr>
+<tr><td><code>SAVE_HISTORY</code></td><td>bool</td><td>เก็บผลในประวัติของ Caminco (<code>true</code>)</td></tr>
+</tbody></table></div>
+<p>ค่าที่ใช้ใน <code>SCAN_FORMATS</code>: <code>QR_CODE</code> <code>MICRO_QR_CODE</code> <code>DATA_MATRIX</code> <code>AZTEC</code> <code>PDF_417</code> <code>MICRO_PDF_417</code> <code>CODE_128</code> <code>CODE_39</code> <code>CODE_93</code> <code>CODABAR</code> <code>EAN_13</code> <code>EAN_8</code> <code>ITF</code> <code>UPC_A</code> <code>UPC_E</code> <code>RSS_14</code></p>
+<div class="tw"><table><thead><tr><th>ผลเมื่อ RESULT_OK</th><th>ชนิด</th><th>ความหมาย</th></tr></thead><tbody>
+<tr><td><code>SCAN_RESULT</code></td><td>string</td><td>ข้อความที่อ่านได้</td></tr>
+<tr><td><code>SCAN_RESULT_FORMAT</code></td><td>string</td><td>ชนิดโค้ด หรือ <code>MANUAL</code> เมื่อป้อนเอง</td></tr>
+<tr><td><code>SCAN_RESULT_BYTES</code></td><td>byte[]</td><td>ข้อมูลดิบ (ถ้ามี)</td></tr>
+<tr><td><code>SCAN_RESULT_SOURCE</code></td><td>string</td><td><code>CAMERA</code> หรือ <code>MANUAL</code></td></tr>
+</tbody></table></div>
+<pre><code>private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -&gt;
+    if (r.resultCode == Activity.RESULT_OK) {
+        val code = r.data?.getStringExtra("SCAN_RESULT")
+        val format = r.data?.getStringExtra("SCAN_RESULT_FORMAT")
+    }
+}
+
+scanLauncher.launch(Intent("th.co.inisis.caminco.SCAN").apply {
+    putExtra("PROMPT_MESSAGE", "สแกน Serial ของเครื่อง")
+    putExtra("SCAN_FORMATS", "CODE_128,QR_CODE")
+})</code></pre>
+<h3>ถ่ายรูป</h3>
+<p>Action: <code>th.co.inisis.caminco.CAPTURE</code> หรือ <code>android.media.action.IMAGE_CAPTURE</code> บน Android 11 ขึ้นไป ถ้าใช้ตัวหลังต้องเรียก <code>setPackage("th.co.inisis.caminco")</code> ด้วย ไม่เช่นนั้นระบบจะเปิดกล้องของเครื่อง</p>
+<div class="tw"><table><thead><tr><th>Extra ที่ส่ง (ไม่บังคับ)</th><th>ชนิด</th><th>ความหมาย (ค่าเริ่มต้น)</th></tr></thead><tbody>
+<tr><td><code>output</code></td><td>Uri</td><td>ตำแหน่งที่จะเขียนไฟล์ (ต้องให้สิทธิ์เขียน)</td></tr>
+<tr><td><code>PROMPT_MESSAGE</code></td><td>string</td><td>ข้อความบนหน้ากล้อง</td></tr>
+<tr><td><code>MAX_SIZE</code></td><td>int</td><td>ด้านยาวสูงสุดเป็น px (<code>4000</code>) ส่ง <code>0</code> = ภาพเดิมจากกล้อง</td></tr>
+<tr><td><code>JPEG_QUALITY</code></td><td>int</td><td>1–100 (<code>90</code>)</td></tr>
+<tr><td><code>REVIEW</code></td><td>bool</td><td>ให้ตรวจรูปก่อนส่ง (<code>true</code>)</td></tr>
+<tr><td><code>EDIT</code></td><td>bool</td><td>เปิดหรือปิดหน้าแก้ไขเฉพาะครั้งนี้ ไม่ส่ง = ตามตั้งค่าของแอป ไม่มีผลเมื่อ <code>REVIEW = false</code></td></tr>
+<tr><td><code>FILTER</code></td><td>string</td><td><code>NONE</code>, <code>DOCUMENT</code>, <code>GRAYSCALE</code>, <code>BLACK_WHITE</code></td></tr>
+<tr><td><code>TORCH_ON</code></td><td>bool</td><td>เปิดแฟลชตั้งแต่เริ่ม</td></tr>
+<tr><td><code>SAVE_HISTORY</code></td><td>bool</td><td>เก็บรูปในประวัติ (<code>true</code>) ส่ง <code>false</code> = ไฟล์ชั่วคราว ลบหลัง 1 วัน</td></tr>
+<tr><td><code>MULTIPLE</code></td><td>bool</td><td>ถ่ายหลายรูปแล้วส่งพร้อมกัน ไม่มีผลเมื่อส่ง <code>output</code> ยกเว้นขอเป็น PDF</td></tr>
+<tr><td><code>MAX_PHOTOS</code></td><td>int</td><td>จำนวนรูปสูงสุดต่อชุด (<code>20</code>) ไม่เกิน <code>100</code></td></tr>
+<tr><td><code>OUTPUT_FORMAT</code></td><td>string</td><td><code>JPEG</code> หรือ <code>PDF</code> (<code>JPEG</code>)</td></tr>
+<tr><td><code>PDF_QUALITY</code></td><td>string</td><td><code>ORIGINAL</code>, <code>STANDARD</code>, <code>SMALL</code> ไม่ส่ง = ค่าล่าสุดในแอป</td></tr>
+<tr><td><code>PDF_PAGE_SIZE</code></td><td>string</td><td><code>A4</code>, <code>LETTER</code>, <code>FIT</code> ไม่ส่ง = ค่าล่าสุดในแอป</td></tr>
+<tr><td><code>HEADER_TEXT</code>, <code>FOOTER_TEXT</code></td><td>string</td><td>ข้อความในแถบบนและล่าง ไม่เกิน 200 อักขระ</td></tr>
+<tr><td><code>STAMP_DATE_TIME</code></td><td>bool</td><td>ใส่วันเวลาที่ถ่ายในแถบล่าง</td></tr>
+</tbody></table></div>
+<p>ข้อความบนรูปที่ผู้ใช้ตั้งไว้ในหน้าตั้งค่าไม่มีผลกับแอปที่เรียก ต้องส่ง extra เอง</p>
+<div class="tw"><table><thead><tr><th>ผลเมื่อ RESULT_OK</th><th>ความหมาย</th></tr></thead><tbody>
+<tr><td><code>data</code>, <code>PHOTO_URI</code></td><td><code>content://</code> ของรูปแรก พร้อมสิทธิ์อ่านชั่วคราว หรือ <code>output</code> ที่ส่งมา</td></tr>
+<tr><td><code>PHOTO_WIDTH</code>, <code>PHOTO_HEIGHT</code></td><td>ขนาดรูปแรกเมื่อตั้งตรง</td></tr>
+<tr><td><code>PHOTO_MIME_TYPE</code>, <code>PHOTO_FILTER</code></td><td><code>image/jpeg</code> และฟิลเตอร์ที่ใช้จริง</td></tr>
+<tr><td><code>PHOTO_COUNT</code>, <code>PHOTO_URIS</code></td><td>จำนวนรูป และ Uri ทุกรูปตามลำดับที่ถ่าย (มีใน <code>ClipData</code> ด้วย)</td></tr>
+<tr><td><code>PHOTO_WIDTHS</code>, <code>PHOTO_HEIGHTS</code>, <code>PHOTO_FILTERS</code></td><td>ข้อมูลของแต่ละรูป</td></tr>
+<tr><td><code>PDF_URI</code>, <code>PDF_PAGE_COUNT</code></td><td>เมื่อขอ PDF: Uri ของไฟล์ (เหมือน <code>data</code>) และจำนวนหน้า โดยไม่มี <code>PHOTO_*</code></td></tr>
+</tbody></table></div>
+<pre><code>// ถ่ายหลายรูป แล้วรับเป็น PDF ไฟล์เดียว
+private val pdfLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -&gt;
+    if (r.resultCode == Activity.RESULT_OK) {
+        val uri = r.data?.data ?: return@registerForActivityResult
+        contentResolver.openInputStream(uri)?.use { /* อ่าน PDF */ }
+    }
+}
+
+pdfLauncher.launch(Intent("th.co.inisis.caminco.CAPTURE").apply {
+    putExtra("MULTIPLE", true)
+    putExtra("OUTPUT_FORMAT", "PDF")
+    putExtra("FILTER", "DOCUMENT")
+})</code></pre>
+<p>ถ้าผู้ใช้กดย้อนกลับ ปิดหน้า หรือไม่ให้สิทธิ์กล้อง ทั้งสองแบบจะได้ <code>RESULT_CANCELED</code></p>
+<h3>ทดสอบด้วย adb</h3>
+<pre><code>adb shell am start -a th.co.inisis.caminco.SCAN --es PROMPT_MESSAGE "test" --es SCAN_FORMATS QR_CODE
+adb shell am start -a th.co.inisis.caminco.CAPTURE --ez MULTIPLE true --es OUTPUT_FORMAT PDF</code></pre>
+<p><code>am start</code> ใช้ตรวจว่าหน้าจอเปิดถูกต้อง แต่ไม่ได้รับผลกลับ ให้ดูผลในประวัติของแอป</p>
+</section>
+</main>
+<a class="totoc" href="#toc">สารบัญ</a>
+</div>
+
+<script>
+// สารบัญ: เน้นหัวข้อที่กำลังอ่าน
+const links = new Map([...document.querySelectorAll('.side li a')].map(a => [a.hash.slice(1), a]));
+const spy = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    for (const [id, a] of links) a.setAttribute('aria-current', id === entry.target.id);
+  }
+}, { rootMargin: '-30% 0px -70% 0px' });
+document.querySelectorAll('main > section').forEach(s => { s.tabIndex = -1; spy.observe(s); });
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (sign
 
 - **สแกน** on the main page opens the camera. The arrow next to it opens a menu: สแกนด้วยกล้อง / สแกนจากภาพ / สแกนจาก PDF.
 - **Zoom:** the scan camera opens at the zoom used last time (2x the first time), also when opened by another app. The value is limited to what the camera supports. The preview stays black until the zoom is applied, so the 1x picture is not shown first.
-- **Aim mode (โหมดเล็งเป้า):** on by default: only the barcode under the red dot is read. When off, there is no dot and any barcode in view is read (the first one found if there are several). Switch it in the scan camera's ⋮ menu or in ⋮ → ตั้งค่า; it is remembered and also applies when another app opens the scanner.
+- **Aim mode (โหมดเล็งเป้า):** off by default: any barcode in view is read (the first one found if there are several). When on, a red dot is shown and only the barcode under it is read. Switch it with the target button at the top left of the scan camera or in ⋮ → ตั้งค่า; it is remembered and also applies when another app opens the scanner.
 - **สแกนจากภาพ (from an image):** pick a picture in the system photo picker (no storage permission needed) and the app reads the barcode in it. Several barcodes in one picture: choose one from a list. None found: pick another picture. Pictures are reduced to at most 4000 px on the long side before reading. The result goes to the history like a camera scan; the picture itself is not kept. Main page only, not available to Intent callers.
 - **สแกนจาก PDF (from a PDF):** pick a file in the system file picker. If it has more than one page, the app asks which pages to read (`3`, `1-5`, `1,3,5-8`; default all). Each page is rendered with Android's `PdfRenderer` (3500 px on the long side, about 300 dpi for A4) and read, one page at a time (a page with no barcode is read again in four enlarged parts, for small barcodes), with progress and a cancel button. Several barcodes: choose one from a list that shows the page number. Password-protected files: the app asks for the password (used once, not stored). This needs Android 12 or later with `PdfRendererPreV` (SDK extension 13, delivered through Google Play system updates); on other devices the app says the file cannot be opened. Main page only.
 - **Share to the app:** in another app, share or open ("เปิดด้วย") one image or PDF and choose Caminco ("สแกน Barcode"). It is read the same way as above (page selection, list of codes, history). If the app is busy or on another page, the file waits until the main page is free. Only `content://` files are accepted; the temporary copy is deleted after reading.
@@ -271,7 +271,7 @@ adb shell "am start -a th.co.inisis.caminco.CAPTURE --es HEADER_TEXT 'Company Lt
 
 | Setting | Effect |
 |---|---|
-| โหมดเล็งเป้า (aim mode) | On by default. Read only the barcode under the red dot; off = any barcode in view. Same switch as in the scan camera's ⋮ menu |
+| โหมดเล็งเป้า (aim mode) | Off by default (any barcode in view is read). On = read only the barcode under the red dot. Same switch as the target button at the top left of the scan camera |
 | แก้ไขรูปหลังถ่าย (edit after capture) | Off by default. When on, the review step after each photo becomes an editor: rotate left/right, drag a crop frame, and pick a document filter (original, document, grayscale, black & white; the last choice is remembered). In multiple mode the set's review gets the filter bar, and each photo opens in the same editor. Edits are applied once, from the original file, when the user taps "ใช้รูปนี้" / "ใช้ n รูป". Applies to Intent callers too, unless they send `REVIEW = false` |
 | บันทึกลงคลังภาพอัตโนมัติ (auto-save to gallery) | Off by default. When on, a copy of each photo is written to `Pictures/Caminco` (MediaStore) as soon as the user taps "ใช้รูปนี้" / "ใช้ n รูป", so it survives history deletion and uninstall. Also applies to Intent callers, except temporary photos requested with `SAVE_HISTORY = false` |
 | ความละเอียดภาพถ่าย (photo resolution) | `อัตโนมัติ` (default: at most ~50MP, ~12MP on low-RAM devices, scaled to 4000px) or one of the 4:3 sizes the main back camera reports through Camera2. When a size is chosen, photos from the main page are kept at that size (`MAX_SIZE = 0`); Intent callers still get their own `MAX_SIZE` |
@@ -286,6 +286,10 @@ PDF file size choices (export page and `PDF_QUALITY`), measured with 3 photos at
 | เล็ก (`SMALL`) | 1400 px (~120 dpi on A4) | 70 | ~0.2 MB |
 
 Photos already smaller than the limit are embedded as they are.
+
+## User guide (menu ⋮ → คู่มือการใช้งาน)
+
+Shows `docs/user-guide.html` (Thai) inside the app, offline. The file is packed into the app as an asset, so edit it only in `docs` and rebuild.
 
 ## About (menu ⋮ → เกี่ยวกับ)
 
@@ -326,6 +330,7 @@ When a package or font is added or removed, update the list in `Views/AboutPage.
 | `Platforms/Android/BarcodePdfReader.cs` + `PdfPages.cs` | Reads barcodes from PDF pages; opens the file with `PdfRenderer`, or `PdfRendererPreV` when it has a password |
 | `Platforms/Android/PdfViewer.cs` | Opens a PDF from the history in another app; leaves Caminco itself out of the list |
 | `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
+| `Views/HelpPage.cs` | User guide page: a WebView showing `docs/user-guide.html` |
 | `Views/AboutPage.cs` | About page: logo, version, developer, credits |
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |
 | `Controls/CropOverlay.cs` | Crop frame drawn over the photo in the editor (drag corners / move), and pinch / double-tap zoom and pan of the image under it (also used by the viewer with the crop frame off) |

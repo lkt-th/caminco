@@ -4,15 +4,11 @@ namespace Caminco.Controls
 {
     /// <summary>
     /// ปุ่มเมนู (⋮) มุมขวาบนของหน้ากล้อง — เปิด/ปิดแถบซูมและแถบปรับแสง จำค่าไว้ใช้ทั้งหน้าถ่ายรูปและหน้าสแกน
-    /// (หน้าสแกนมีเปิด/ปิดโหมดเล็งเป้าเพิ่ม)
     /// </summary>
     public static class CameraControlsMenu
     {
-        /// <summary>รายการเปิด/ปิดเพิ่มเติมเฉพาะหน้า</summary>
-        public sealed record ToggleItem(string OnText, string OffText, Func<bool> Get, Action<bool> Set);
-
         /// <summary>ตั้งแถบตามค่าที่จำไว้ แล้วคืนปุ่มเมนูสำหรับวางมุมขวาบนของ Grid หลักของหน้า</summary>
-        public static Button Create(ZoomSlider zoom, ExposureSlider exposure, ToggleItem? extra = null)
+        public static Button Create(ZoomSlider zoom, ExposureSlider exposure)
         {
             zoom.Enabled = AppSettings.ShowZoomControl;
             exposure.Enabled = AppSettings.ShowExposureControl;
@@ -34,7 +30,7 @@ namespace Caminco.Controls
                 // async void ผ่าน Command: exception ที่หลุดจะทำให้แอปเด้ง
                 try
                 {
-                    await ShowAsync(button, zoom, exposure, extra);
+                    await ShowAsync(button, zoom, exposure);
                 }
                 catch (Exception ex)
                 {
@@ -44,23 +40,19 @@ namespace Caminco.Controls
             return button;
         }
 
-        private static async Task ShowAsync(Button button, ZoomSlider zoom, ExposureSlider exposure, ToggleItem? extra)
+        private static async Task ShowAsync(Button button, ZoomSlider zoom, ExposureSlider exposure)
         {
             if (CameraStallWatchdog.FindPage(button) is not { } page)
                 return;
 
             var zoomItem = zoom.Enabled ? "ซ่อนแถบซูม" : "แสดงแถบซูม";
             var exposureItem = exposure.Enabled ? "ซ่อนแถบปรับแสง" : "แสดงแถบปรับแสง";
-            var extraItem = extra == null ? null : extra.Get() ? extra.OffText : extra.OnText;
-            string[] items = extraItem == null ? [zoomItem, exposureItem] : [zoomItem, exposureItem, extraItem];
-            var choice = await page.DisplayActionSheetAsync("เครื่องมือกล้อง", "ยกเลิก", null, items);
+            var choice = await page.DisplayActionSheetAsync("เครื่องมือกล้อง", "ยกเลิก", null, zoomItem, exposureItem);
 
             if (choice == zoomItem)
                 AppSettings.ShowZoomControl = zoom.Enabled = !zoom.Enabled;
             else if (choice == exposureItem)
                 AppSettings.ShowExposureControl = exposure.Enabled = !exposure.Enabled;
-            else if (extra != null && choice == extraItem)
-                extra.Set(!extra.Get());
         }
     }
 }

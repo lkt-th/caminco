@@ -101,6 +101,7 @@ namespace Caminco.Views
         public ICommand ClearHistoryCommand { get; }
         public ICommand DeleteHistoryCommand { get; }
         public ICommand IntentInfoCommand { get; }
+        public ICommand HelpCommand { get; }
         public ICommand AboutCommand { get; }
         public ICommand SettingsCommand { get; }
         public ICommand ExportPdfCommand { get; }
@@ -134,6 +135,7 @@ namespace Caminco.Views
             ClearHistoryCommand = new Command(async () => await ClearHistoryAsync());
             DeleteHistoryCommand = new Command<ScanHistoryItem>(DeleteHistory);
             IntentInfoCommand = new Command(async () => await ShowIntentInfoAsync());
+            HelpCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new HelpPage()); });
             AboutCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new AboutPage()); });
             ExportPdfCommand = new Command(async () => await ExportPdfFromHistoryAsync());
             SettingsCommand = new Command(async () => { if (Host != null) await Host.Navigation.PushAsync(new SettingsPage()); });

@@ -15,6 +15,7 @@ namespace Caminco.Controls
         private readonly CameraView camera;
         private readonly Button manualButton;
         private readonly Button torchButton;
+        private readonly Button aimButton;
         private readonly CameraStallWatchdog watchdog;
         private readonly ZoomSlider zoomSlider = new();
         private readonly PreviewZoomBridge zoomBridge = new();
@@ -98,6 +99,7 @@ namespace Caminco.Controls
         {
             manualButton = CreateCommandButton("\ue312", "ป้อนด้วยตนเอง", ManualInputCommand);   // keyboard
             torchButton = CreateCommandButton("\ue3e6", "แฟลช", TorchCommand);                     // flash_off
+            aimButton = CreateAimButton();
             camera = new CameraView
             {
                 VibrationOnDetected = true,
@@ -295,7 +297,31 @@ namespace Caminco.Controls
         {
             camera.AimMode = on;
             titleLabel.Text = on ? "วางจุดแดงให้ตรง Barcode" : "ส่องกล้องให้เห็น Barcode";
+            aimButton.ImageSource = new FontImageSource
+            {
+                FontFamily = "Material",
+                Glyph = on ? "\ue1b3" : "\ue1b5", // gps_fixed / gps_off
+                Color = on ? Color.FromArgb("#FFD54F") : Colors.White,
+                Size = 26
+            };
+            SemanticProperties.SetDescription(aimButton, on ? "ปิดโหมดเล็งเป้า" : "เปิดโหมดเล็งเป้า");
         }
+
+        /// <summary>ปุ่มเปิด/ปิดโหมดเล็งเป้า มุมซ้ายบน (ตรงข้ามปุ่มเมนู ⋮) — จำค่าไว้ใช้ครั้งถัดไป</summary>
+        private Button CreateAimButton() => new()
+        {
+            WidthRequest = 48,
+            HeightRequest = 48,
+            Padding = 0,
+            Background = Colors.Transparent,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Center, // กึ่งกลางแถบหัว แนวเดียวกับปุ่มเมนู
+            Command = new Command(() =>
+            {
+                AppSettings.ScanAimMode = !AppSettings.ScanAimMode;
+                ApplyAimMode(AppSettings.ScanAimMode);
+            })
+        };
 
         /// <summary>ซ่อนปุ่มป้อนเอง แล้วให้ปุ่มแฟลชเต็มความกว้าง</summary>
         private void UpdateManualButton(bool visible)
@@ -326,21 +352,39 @@ namespace Caminco.Controls
                 FontSize = 14
             };
             labelDesc.SetBinding(Label.TextProperty, static (SdBarcodeScanner s) => s.CaptionMessage, source: this);
+            // ปุ่มเมนู: เปิด/ปิดแถบซูมและแถบปรับแสง — หน้านี้วางในแถบหัว จึงไม่ใช้ระยะขอบเดิม
+            var menuButton = CameraControlsMenu.Create(zoomSlider, exposureSlider);
+            menuButton.Margin = 0;
+            menuButton.VerticalOptions = LayoutOptions.Center;
+
             Grid.SetRow(titleLabel, 0);
             Grid.SetRow(labelDesc, 1);
+            Grid.SetColumn(titleLabel, 1);
+            Grid.SetColumn(labelDesc, 1);
+            Grid.SetRowSpan(aimButton, 2);
+            Grid.SetColumn(menuButton, 2);
+            Grid.SetRowSpan(menuButton, 2);
             Grid header = new()
             {
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Start,
                 BackgroundColor = Color.FromArgb("#99000000"),
-                Padding = new Thickness(16, 14),
+                Padding = new Thickness(4, 14),
+                ColumnSpacing = 4,
                 Margin = new Thickness(0, 30, 0, 0),
                 RowDefinitions =
                 {
                     new RowDefinition { Height = GridLength.Auto },
                     new RowDefinition { Height = GridLength.Auto }
                 },
-                Children = { titleLabel, labelDesc }
+                // ปุ่มเล็งเป้า | ข้อความ | ปุ่มเมนู
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = 48 },
+                    new ColumnDefinition { Width = GridLength.Star },
+                    new ColumnDefinition { Width = 48 }
+                },
+                Children = { titleLabel, labelDesc, aimButton, menuButton }
             };
 
             Grid.SetColumn(torchButton, 0);
@@ -374,15 +418,6 @@ namespace Caminco.Controls
                 Children = { camera, zoomCover, header, bottomArea }
             };
             exposureSlider.AddTo(root);
-            // ปุ่มเมนู: เปิด/ปิดแถบซูม แถบปรับแสง และโหมดเล็งเป้า
-            root.Children.Add(CameraControlsMenu.Create(zoomSlider, exposureSlider, new CameraControlsMenu.ToggleItem(
-                "เปิดโหมดเล็งเป้า (จุดแดง)", "ปิดโหมดเล็งเป้า (จุดแดง)",
-                () => AppSettings.ScanAimMode,
-                on =>
-                {
-                    AppSettings.ScanAimMode = on;
-                    ApplyAimMode(on);
-                })));
             return root;
         }
     }

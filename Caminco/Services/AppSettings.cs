@@ -68,10 +68,10 @@
             set => Preferences.Default.Set(ShowZoomControlKey, value);
         }
 
-        /// <summary>โหมดเล็งเป้าของหน้าสแกน: อ่านเฉพาะ barcode ที่ตรงจุดแดงกลางจอ — ปิด = อ่านทุกตัวที่เห็นในจอ</summary>
+        /// <summary>โหมดเล็งเป้าของหน้าสแกน: อ่านเฉพาะ barcode ที่ตรงจุดแดงกลางจอ — ปิด (ค่าเริ่มต้น) = อ่านทุกตัวที่เห็นในจอ</summary>
         public static bool ScanAimMode
         {
-            get => Preferences.Default.Get(ScanAimModeKey, true);
+            get => Preferences.Default.Get(ScanAimModeKey, false);
             set => Preferences.Default.Set(ScanAimModeKey, value);
         }
 
