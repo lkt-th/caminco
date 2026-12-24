@@ -20,6 +20,7 @@ namespace Caminco.Views
             (BindingContext as MainViewModel)?.Reload();
             // ไฟล์ที่แชร์มาตอนเปิดแอพ หรือรออยู่ระหว่างที่เปิดหน้าอื่น
             (BindingContext as MainViewModel)?.ScanPendingShared();
+            PlayAppUpdate.CheckDeferred();
         }
 
         /// <summary>ลูกศรข้างปุ่ม "สแกน" — เลือกสแกนด้วยกล้อง จากภาพ หรือจาก PDF</summary>

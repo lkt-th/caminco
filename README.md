@@ -16,6 +16,14 @@ dotnet run   --project Caminco/Caminco.csproj -f net11.0-android      # install 
 dotnet publish Caminco/Caminco.csproj -f net11.0-android -c Release  # APK (signing must be set up first)
 ```
 
+## Auto update
+
+Same as SDA: Google Play In-App Updates, flexible type. Each time the main page's activity resumes, the app asks Play for a newer version code. If there is one, Play shows its own dialog; the download runs in the background, then the app asks to restart ("รีสตาร์ทเลย" / "ไว้ก่อน").
+
+- A version the user turned down is offered again after 24 hours; a newer version is offered right away.
+- Nothing is shown while a camera or PDF page is open (a restart would lose photos not saved yet); it waits until the main page is back. Scans and photos requested by other apps never show it.
+- Works only when the app was installed from Google Play. On a device with a sideloaded APK it does nothing. To publish an update, upload an `.aab` with a higher `ApplicationVersion`.
+
 ## Scanning
 
 - **สแกน** on the main page opens the camera. The arrow next to it opens a menu: สแกนด้วยกล้อง / สแกนจากภาพ / สแกนจาก PDF.
@@ -302,6 +310,7 @@ The about page shows the app logo, version and build, a short description, the d
 | BarcodeScanning.Native.Maui | Alen Friščić | MIT |
 | ML Kit Barcode Scanning | Google | ML Kit Terms of Service |
 | AndroidX CameraX | Google / AOSP | Apache License 2.0 |
+| Google Play In-App Updates | Google | Play Core SDK Terms of Service |
 | Material Icons (Round) | Google | Apache License 2.0 |
 | Prompt font | Cadson Demak | SIL Open Font License 1.1 |
 
@@ -331,6 +340,7 @@ When a package or font is added or removed, update the list in `Views/AboutPage.
 | `Platforms/Android/BarcodePdfReader.cs` + `PdfPages.cs` | Reads barcodes from PDF pages; opens the file with `PdfRenderer`, or `PdfRendererPreV` when it has a password |
 | `Platforms/Android/PdfViewer.cs` | Opens a PDF from the history in another app; leaves Caminco itself out of the list |
 | `Services/BarcodeFormatMap.cs` | Converts between format names (library ↔ ZXing) |
+| `Platforms/Android/PlayAppUpdate.cs` | Google Play in-app update (from SDA) |
 | `Views/HelpPage.cs` | User guide page: a WebView showing `docs/user-guide.html` |
 | `Views/AboutPage.cs` | About page: logo, version, developer, credits |
 | `Views/SettingsPage.cs` + `Services/AppSettings.cs` | Settings page and the values stored in Preferences |

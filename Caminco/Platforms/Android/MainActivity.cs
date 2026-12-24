@@ -19,6 +19,25 @@ namespace Caminco.Platforms.Android
             StatusBarStyle.ApplyLightIcons(this);
         }
 
+        protected override void OnResume()
+        {
+            base.OnResume();
+            _ = PlayAppUpdate.CheckAsync(this);
+        }
+
+        protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+        {
+            base.OnActivityResult(requestCode, resultCode, data);
+            if (requestCode == PlayAppUpdate.RequestCode)
+                PlayAppUpdate.OnFlowResult(resultCode);
+        }
+
+        protected override void OnDestroy()
+        {
+            PlayAppUpdate.ReleaseListener();
+            base.OnDestroy();
+        }
+
         /// <summary>แชร์ไฟล์มาระหว่างที่แอพเปิดอยู่แล้ว</summary>
         protected override void OnNewIntent(Intent? intent)
         {

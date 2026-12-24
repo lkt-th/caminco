@@ -21,8 +21,8 @@
 		<ApplicationId>th.co.inisis.caminco</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.4.0</ApplicationDisplayVersion>
-		<ApplicationVersion>5</ApplicationVersion>
+		<ApplicationDisplayVersion>1.5.0</ApplicationDisplayVersion>
+		<ApplicationVersion>6</ApplicationVersion>
 
 		<!-- XA4301: BarcodeScanning.Native.Maui ฝัง libbarhopper_v3 / CameraX .so ซ้ำกับ aar ของ MLKit/CameraX
 		     (เป็นไฟล์เดียวกันทุก byte) — แก้จากฝั่งเราไม่ได้ -->
@@ -69,6 +69,8 @@
 	<ItemGroup>
 		<PackageReference Include="BarcodeScanning.Native.Maui" Version="3.1.0" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
+		<!-- Google Play In-App Update (Platforms\Android\PlayAppUpdate.cs) — รุ่นเดียวกับแอพ SDA -->
+		<PackageReference Include="Xamarin.Google.Android.Play.App.Update" Version="2.1.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
 		<!-- MAUI 11 / CameraX ดึง Fragment 1.9 กับ Tracing 2.0 แต่ Ktx ที่ติดมาเป็นรุ่นเก่า (NU1608)
 		     -> pin Ktx ให้ตรงรุ่นกับตัวหลัก กัน class ชนกันตอน R8 (เหมือนแอพ SDA) -->

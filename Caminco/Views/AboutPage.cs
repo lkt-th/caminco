@@ -12,6 +12,7 @@ namespace Caminco.Views
             ("BarcodeScanning.Native.Maui", "Alen Friščić", "MIT", "https://github.com/afriscic/BarcodeScanning.Native.Maui"),
             ("ML Kit Barcode Scanning", "Google", "ML Kit Terms of Service", "https://developers.google.com/ml-kit/terms"),
             ("AndroidX CameraX", "Google / The Android Open Source Project", "Apache License 2.0", "https://developer.android.com/jetpack/androidx/releases/camera"),
+            ("Google Play In-App Updates", "Google", "Play Core SDK Terms of Service", "https://developer.android.com/guide/playcore/license"),
             ("Material Icons (Round)", "Google", "Apache License 2.0", "https://github.com/google/material-design-icons"),
             ("ฟอนต์ Prompt", "Cadson Demak", "SIL Open Font License 1.1", "https://fonts.google.com/specimen/Prompt"),
         ];
