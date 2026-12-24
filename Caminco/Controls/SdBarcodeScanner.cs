@@ -19,7 +19,24 @@ namespace Caminco.Controls
         private readonly ZoomSlider zoomSlider = new();
         private readonly PreviewZoomBridge zoomBridge = new();
         private readonly ExposureSlider exposureSlider = new();
+        private readonly Label titleLabel = new()
+        {
+            HorizontalTextAlignment = TextAlignment.Center,
+            TextColor = Colors.White,
+            FontSize = 16
+        };
         private bool detected;
+        /// <summary>เท่าซูมที่ผู้ใช้ต้องการ (ค่าที่จำไว้ / ล่าสุดที่เลื่อนหรือบีบนิ้ว)</summary>
+        private double wantedZoom = AppSettings.ScanZoom;
+        /// <summary>กล้องเพิ่งเปิด/ถูกรีเซ็ตเป็น 1x — ต้องสั่ง <see cref="wantedZoom"/> อีกครั้งเมื่อมีเฟรมมา</summary>
+        private bool zoomRestorePending = true;
+        private (double Min, double Max) zoomRange;
+        /// <summary>ปิดภาพกล้องไว้จนซูมถึงระดับที่จำไว้ — ไม่ให้เห็นภาพ 1x ก่อน (กล้องเปิดที่ 1x เสมอ)</summary>
+        private readonly BoxView zoomCover = new() { Color = Colors.Black, InputTransparent = true, IsVisible = false };
+        /// <summary>รอเฟรมที่ซูมแล้วขึ้นจอ หลังกล้องยืนยันผล</summary>
+        private const int ZoomSettleMs = 100;
+        /// <summary>เผยภาพแม้ซูมไม่สำเร็จ — ไม่ให้จอดำค้าง</summary>
+        private const int ZoomCoverTimeoutMs = 1500;
 
         public static readonly BindableProperty CaptionMessageProperty = BindableProperty.Create(nameof(CaptionMessage), typeof(string), typeof(SdBarcodeScanner), defaultValue: "หรือป้อนข้อมูลด้วยตนเอง");
         public static readonly BindableProperty AllowManualInputProperty = BindableProperty.Create(nameof(AllowManualInput), typeof(bool), typeof(SdBarcodeScanner), defaultValue: true,
@@ -86,19 +103,23 @@ namespace Caminco.Controls
                 VibrationOnDetected = true,
                 CaptureQuality = CaptureQuality.Highest,
                 CameraEnabled = false,
-                AimMode = true,
                 TapToFocusEnabled = true,
                 ViewfinderMode = true
             };
             camera.OnDetectionFinished += OnDetectionFinished;
             // ซูม: ผ่าน CameraX controller ของไลบรารีโดยตรง (ดู PreviewZoomBridge) — รวมการบีบนิ้ว
-            zoomBridge.Changed += (ratio, min, max) => zoomSlider.Update(ratio, min, max);
-            zoomSlider.ZoomRequested += (_, ratio) => zoomBridge.SetZoomRatio(ratio);
+            zoomBridge.Changed += OnZoomChanged;
+            zoomSlider.ZoomRequested += (_, ratio) =>
+            {
+                wantedZoom = ratio;
+                zoomBridge.SetZoomRatio(ratio);
+            };
             // ปรับแสง: แถบแนวตั้งชิดขวา (ถ้ากล้องรองรับ)
             zoomBridge.ExposureChanged += (index, min, max, step) => exposureSlider.Update(index, min, max, step);
             exposureSlider.IndexRequested += (_, index) => zoomBridge.SetExposureIndex(index);
 
             Content = CreateView();
+            ApplyAimMode(AppSettings.ScanAimMode);
 
             // ไลบรารีกล้องไม่แจ้งเมื่อกล้องค้าง (service กล้องของเครื่องล่ม ภาพขาว) — ดูจากเฟรมที่หยุดมาแทน
             watchdog = new CameraStallWatchdog(this, () => camera is { CameraEnabled: true, PauseScanning: false });
@@ -120,6 +141,9 @@ namespace Caminco.Controls
         public void Start()
         {
             detected = false;
+            stopped = false;
+            zoomRestorePending = true;
+            CoverUntilZoomed();
             camera.CameraEnabled = true;
             watchdog.Reset();
             AttachZoom(0);
@@ -133,9 +157,82 @@ namespace Caminco.Controls
             Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(250), () => AttachZoom(attempt + 1));
         }
 
+        /// <summary>
+        /// สถานะซูมจากกล้อง — CameraX รีเซ็ตเป็น 1x เองทุกครั้งที่กล้องปิด (รวมตอนพับแอพ)
+        /// จึงไม่นับเป็นค่าที่ผู้ใช้เลือก แต่รอสั่งค่าเดิมกลับเมื่อกล้องทำงานอีกครั้ง
+        /// </summary>
+        private void OnZoomChanged(double ratio, double min, double max)
+        {
+            zoomRange = (min, max);
+            // กระโดดไป 1x ทันทีโดยไม่ได้สั่ง = กล้องรีเซ็ต (บีบนิ้วค่อย ๆ เปลี่ยนทีละนิด)
+            var cameraReset = Math.Abs(ratio - 1) < 0.001 && wantedZoom is (> 1.2 or < 0.83);
+            if (!camera.CameraEnabled || cameraReset)
+            {
+                zoomRestorePending = true;
+                CoverUntilZoomed();
+                SaveZoom();
+            }
+
+            if (!zoomRestorePending)
+                wantedZoom = ratio;
+            zoomSlider.Update(zoomRestorePending && max >= min ? Math.Clamp(wantedZoom, min, max) : ratio, min, max);
+        }
+
+        /// <summary>สั่งซูมที่จำไว้ — เรียกเมื่อมีเฟรมมาแล้วเท่านั้น (สั่งก่อนกล้องทำงาน CameraX จะรีเซ็ตกลับเป็น 1x)</summary>
+        private async void RestoreZoom()
+        {
+            if (!zoomRestorePending || !camera.CameraEnabled)
+                return;
+            if (zoomRange.Min <= 0 || zoomRange.Max < zoomRange.Min)
+            {
+                // มีภาพแล้วแต่ยังไม่รู้ช่วงซูม — ลองใหม่เฟรมถัดไป แต่ไม่ปิดภาพนานเกินไป
+                if (!coverTimeoutStarted)
+                {
+                    coverTimeoutStarted = true;
+                    Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(ZoomCoverTimeoutMs), () => zoomCover.IsVisible = false);
+                }
+                return;
+            }
+            zoomRestorePending = false;
+            wantedZoom = Math.Clamp(wantedZoom, zoomRange.Min, zoomRange.Max);
+            // async void: exception ที่หลุดจากตรงนี้จะทำให้แอปเด้ง
+            try
+            {
+                await Task.WhenAny(zoomBridge.SetZoomRatioAsync(wantedZoom), Task.Delay(ZoomCoverTimeoutMs));
+                await Task.Delay(ZoomSettleMs);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"restore zoom failed: {ex}");
+            }
+            // กล้องถูกรีเซ็ตอีกระหว่างรอ — ปิดภาพต่อ รอบถัดไปจะเผยเอง
+            if (!zoomRestorePending)
+                zoomCover.IsVisible = false;
+        }
+
+        private bool coverTimeoutStarted;
+        private bool stopped;
+
+        private void CoverUntilZoomed()
+        {
+            coverTimeoutStarted = false;
+            // หน้ากำลังปิด (สแกนเจอแล้ว/กดย้อนกลับ) ไม่ให้จอดำแวบ — หรือต้องการ 1x อยู่แล้ว ไม่ต้องปิดภาพ
+            if (detected || stopped)
+                return;
+            zoomCover.IsVisible = Math.Abs(wantedZoom - 1) > 0.01;
+        }
+
+        private void SaveZoom()
+        {
+            if (Math.Abs(AppSettings.ScanZoom - wantedZoom) > 0.001)
+                AppSettings.ScanZoom = wantedZoom;
+        }
+
         /// <summary>ปิดกล้อง (เรียกใน OnDisappearing)</summary>
         public void Stop()
         {
+            stopped = true;
+            SaveZoom();
             camera.TorchOn = false;
             UpdateTorchIcon();
             camera.CameraEnabled = false;
@@ -145,6 +242,8 @@ namespace Caminco.Controls
         {
             // ทุกเฟรมที่วิเคราะห์ (รวมเฟรมที่ไม่เจอ barcode) = กล้องยังส่งภาพอยู่
             watchdog.Feed();
+            if (zoomRestorePending)
+                Dispatcher.Dispatch(RestoreZoom);
             if (detected)
                 return;
 
@@ -191,6 +290,13 @@ namespace Caminco.Controls
             }
         }
 
+        /// <summary>โหมดเล็งเป้า: อ่านเฉพาะตัวที่ตรงจุดแดง — ปิด = ไม่มีจุดแดง อ่านทุกตัวที่เห็นในจอ</summary>
+        private void ApplyAimMode(bool on)
+        {
+            camera.AimMode = on;
+            titleLabel.Text = on ? "วางจุดแดงให้ตรง Barcode" : "ส่องกล้องให้เห็น Barcode";
+        }
+
         /// <summary>ซ่อนปุ่มป้อนเอง แล้วให้ปุ่มแฟลชเต็มความกว้าง</summary>
         private void UpdateManualButton(bool visible)
         {
@@ -213,13 +319,6 @@ namespace Caminco.Controls
 
         private Grid CreateView()
         {
-            Label label = new()
-            {
-                Text = "วางจุดแดงให้ตรง Barcode",
-                HorizontalTextAlignment = TextAlignment.Center,
-                TextColor = Colors.White,
-                FontSize = 16
-            };
             Label labelDesc = new()
             {
                 HorizontalTextAlignment = TextAlignment.Center,
@@ -227,7 +326,7 @@ namespace Caminco.Controls
                 FontSize = 14
             };
             labelDesc.SetBinding(Label.TextProperty, static (SdBarcodeScanner s) => s.CaptionMessage, source: this);
-            Grid.SetRow(label, 0);
+            Grid.SetRow(titleLabel, 0);
             Grid.SetRow(labelDesc, 1);
             Grid header = new()
             {
@@ -241,7 +340,7 @@ namespace Caminco.Controls
                     new RowDefinition { Height = GridLength.Auto },
                     new RowDefinition { Height = GridLength.Auto }
                 },
-                Children = { label, labelDesc }
+                Children = { titleLabel, labelDesc }
             };
 
             Grid.SetColumn(torchButton, 0);
@@ -272,11 +371,18 @@ namespace Caminco.Controls
             var root = new Grid
             {
                 BackgroundColor = Colors.Black,
-                Children = { camera, header, bottomArea }
+                Children = { camera, zoomCover, header, bottomArea }
             };
             exposureSlider.AddTo(root);
-            // ปุ่มเมนู: เปิด/ปิดแถบซูมและแถบปรับแสง
-            root.Children.Add(CameraControlsMenu.Create(zoomSlider, exposureSlider));
+            // ปุ่มเมนู: เปิด/ปิดแถบซูม แถบปรับแสง และโหมดเล็งเป้า
+            root.Children.Add(CameraControlsMenu.Create(zoomSlider, exposureSlider, new CameraControlsMenu.ToggleItem(
+                "เปิดโหมดเล็งเป้า (จุดแดง)", "ปิดโหมดเล็งเป้า (จุดแดง)",
+                () => AppSettings.ScanAimMode,
+                on =>
+                {
+                    AppSettings.ScanAimMode = on;
+                    ApplyAimMode(on);
+                })));
             return root;
         }
     }

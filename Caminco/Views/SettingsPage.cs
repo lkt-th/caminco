@@ -3,7 +3,7 @@ using Caminco.Services;
 
 namespace Caminco.Views
 {
-    /// <summary>หน้าตั้งค่า: แก้ไขรูปหลังถ่าย, ความละเอียดภาพถ่าย</summary>
+    /// <summary>หน้าตั้งค่า: โหมดเล็งเป้าของหน้าสแกน, แก้ไขรูปหลังถ่าย, ความละเอียดภาพถ่าย</summary>
     public class SettingsPage : ContentPage
     {
         private readonly Label resolutionValue;
@@ -13,6 +13,11 @@ namespace Caminco.Views
         {
             Title = "ตั้งค่า";
             BackgroundColor = (Color)Application.Current!.Resources["PageBackground"];
+
+            // โหมดเล็งเป้าของหน้าสแกน
+            var aimSwitch = CreateSwitch(AppSettings.ScanAimMode, value => AppSettings.ScanAimMode = value);
+            var aimRow = CreateRow("\ue1b3", "โหมดเล็งเป้า", "อ่านเฉพาะ Barcode ที่ตรงจุดแดงกลางจอ ปิดเพื่ออ่านทุกตัวที่เห็นในจอ", aimSwitch); // gps_fixed
+            aimRow.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => aimSwitch.IsToggled = !aimSwitch.IsToggled) });
 
             // แก้ไขรูปหลังถ่าย
             var editSwitch = CreateSwitch(AppSettings.EditAfterCapture, value => AppSettings.EditAfterCapture = value);
@@ -58,6 +63,13 @@ namespace Caminco.Views
                     Spacing = 8,
                     Children =
                     {
+                        SectionHeader("สแกน"),
+                        new Border
+                        {
+                            Style = (Style)Application.Current.Resources["Card"],
+                            Padding = 0,
+                            Content = aimRow
+                        },
                         SectionHeader("รูปถ่าย"),
                         new Border
                         {

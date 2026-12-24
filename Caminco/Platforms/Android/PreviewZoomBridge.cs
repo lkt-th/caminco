@@ -69,6 +69,9 @@ namespace Caminco.Controls
 
         public void SetZoomRatio(double ratio) => controller?.SetZoomRatio((float)ratio);
 
+        /// <summary>สั่งซูมแล้วรอจนกล้องยืนยันว่าเฟรมใช้ซูมนั้นแล้ว — false = ไม่สำเร็จ</summary>
+        public Task<bool> SetZoomRatioAsync(double ratio) => SdCameraHandler.SucceededAsync(controller?.SetZoomRatio((float)ratio));
+
         private static PreviewView? FindPreview(Android.Views.View view)
         {
             if (view is PreviewView preview)

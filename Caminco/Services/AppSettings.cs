@@ -9,6 +9,8 @@
         private const string PdfPageSizeKey = "pdf_page_size";
         private const string AutoSaveToGalleryKey = "auto_save_to_gallery";
         private const string ShowZoomControlKey = "show_zoom_control";
+        private const string ScanAimModeKey = "scan_aim_mode";
+        private const string ScanZoomKey = "scan_zoom";
         private const string ShowExposureControlKey = "show_exposure_control";
         private const string PhotoFilterKey = "photo_filter";
         private const string BatchCaptureKey = "batch_capture";
@@ -64,6 +66,20 @@
         {
             get => Preferences.Default.Get(ShowZoomControlKey, true);
             set => Preferences.Default.Set(ShowZoomControlKey, value);
+        }
+
+        /// <summary>โหมดเล็งเป้าของหน้าสแกน: อ่านเฉพาะ barcode ที่ตรงจุดแดงกลางจอ — ปิด = อ่านทุกตัวที่เห็นในจอ</summary>
+        public static bool ScanAimMode
+        {
+            get => Preferences.Default.Get(ScanAimModeKey, true);
+            set => Preferences.Default.Set(ScanAimModeKey, value);
+        }
+
+        /// <summary>เท่าซูมล่าสุดของหน้าสแกน — ใช้ตอนเปิดหน้าสแกนครั้งถัดไป ค่าเริ่มต้น 2x</summary>
+        public static double ScanZoom
+        {
+            get => Preferences.Default.Get(ScanZoomKey, 2.0);
+            set => Preferences.Default.Set(ScanZoomKey, value);
         }
 
         /// <summary>แสดงแถบปรับแสงบนหน้ากล้อง (ถ่ายรูป/สแกน) — เปิด/ปิดจากปุ่มเมนูบนหน้ากล้อง</summary>

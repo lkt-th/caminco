@@ -249,7 +249,8 @@ namespace Caminco.Controls
                 switchingLens = false;
         }
 
-        private Task<bool> SucceededAsync(Google.Common.Util.Concurrent.IListenableFuture? future)
+        /// <summary>รอผลคำสั่งกล้อง — false = ไม่สำเร็จ/ถูกยกเลิก (ใช้กับหน้าสแกนด้วย)</summary>
+        internal static Task<bool> SucceededAsync(Google.Common.Util.Concurrent.IListenableFuture? future)
         {
             if (future == null)
                 return Task.FromResult(false);
@@ -265,7 +266,7 @@ namespace Caminco.Controls
                 {
                     done.TrySetResult(false);
                 }
-            }), ContextCompat.GetMainExecutor(Context));
+            }), ContextCompat.GetMainExecutor(Platform.AppContext));
             return done.Task;
         }
 
